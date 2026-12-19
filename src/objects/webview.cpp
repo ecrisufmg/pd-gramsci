@@ -22,7 +22,7 @@
  *      * url <current_url>, title <page_title>
  *      * size <width> <height> (when resized)
  *      * any message sent from JavaScript with window.pd.send(...) or window.max.outlet(...)
- *  - @in N and @out N (creation only, macOS): N signal channels on the left inlet go to the page, and the
+ *  - @in N and @out N (creation only; macOS and Windows): N signal channels on the left inlet go to the page, and the
  *    audio of the page (WebAudio and the media it may read) comes out of a multichannel signal outlet on the
  *    left instead of the speakers. The page uses pd.audio.input(context) for the incoming signal.
  */
@@ -148,9 +148,9 @@ public:
         const int maxCh = static_cast<int>(GRAMSCI_WEBVIEW_AUDIO_CHANNELS);
         audioIn_ = std::clamp(static_cast<int>(parser.getFloat("in", 0.0f)), 0, maxCh);
         audioOut_ = std::clamp(static_cast<int>(parser.getFloat("out", 0.0f)), 0, maxCh);
-#ifndef __APPLE__
+#if !defined(__APPLE__) && !defined(_WIN32)
         if (audioIn_ || audioOut_)
-            pd_error(&hdr.pd, "[gr.webview] @in and @out are only supported on macOS for now");
+            pd_error(&hdr.pd, "[gr.webview] @in and @out are only supported on macOS and Windows for now");
 #endif
         if (audioIn_ || audioOut_) createDspOutlets(audioOut_ ? 1 : 0, 1);
         else createOutlets(1);
@@ -848,7 +848,8 @@ private:
         std::wstring host = wide(hostBin);
         for (wchar_t& c : host) if (c == L'/') c = L'\\';
         std::wstring cmd = L"\"" + host + L"\" " + std::to_wstring(width()) + L" " + std::to_wstring(height()) + L" \"" +
-                           wide(mapName) + L"\" " + std::to_wstring(static_cast<int>(guiFps()));
+                           wide(mapName) + L"\" " + std::to_wstring(static_cast<int>(guiFps())) + L" " +
+                           std::to_wstring(audioIn_) + L" " + std::to_wstring(audioOut_);
         STARTUPINFOW si{};
         si.cb = sizeof si;
         si.dwFlags = STARTF_USESTDHANDLES;

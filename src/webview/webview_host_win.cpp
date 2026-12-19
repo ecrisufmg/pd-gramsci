@@ -33,6 +33,7 @@
 #include "WebView2.h"
 #include "gr_params.h"
 #include "webview_shm.h"
+#include "gr_audio_tap.h"
 
 namespace {
 
@@ -40,6 +41,10 @@ constexpr UINT WM_GR_COMMAND = WM_APP + 1;
 constexpr UINT_PTR kTimerId = 1;
 
 WebViewShmHeader* gShm = nullptr;
+int gAudioIn = 0, gAudioOut = 0;                   // @in, @out
+WebViewAudioRing* gRingOut = nullptr;              // page to Pure Data
+WebViewAudioRing* gRingIn = nullptr;               // Pure Data to page
+constexpr UINT_PTR kAudioTimerId = 2;
 uint64_t gLastHash = 0;
 uint32_t gLastW = 0, gLastH = 0;
 int gOutW = 0, gOutH = 0;                  // output size of the pixels (0 = same as the page)
@@ -295,6 +300,98 @@ void handleCommand(const std::string& line) {
     }
 }
 
+// ----------------------------------------------------------------------------- page audio (@out N, @in N)
+const char kB64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+std::string base64Encode(const uint8_t* d, size_t n) {
+    std::string o;
+    o.reserve((n + 2) / 3 * 4);
+    for (size_t i = 0; i < n; i += 3) {
+        const uint32_t v = (uint32_t(d[i]) << 16) | (i + 1 < n ? uint32_t(d[i + 1]) << 8 : 0) | (i + 2 < n ? d[i + 2] : 0);
+        o += kB64[(v >> 18) & 63];
+        o += kB64[(v >> 12) & 63];
+        o += i + 1 < n ? kB64[(v >> 6) & 63] : '=';
+        o += i + 2 < n ? kB64[v & 63] : '=';
+    }
+    return o;
+}
+
+std::vector<uint8_t> base64Decode(const char* s, size_t n) {
+    static int8_t map[256];
+    static bool init = false;
+    if (!init) {
+        std::memset(map, -1, sizeof map);
+        for (int i = 0; i < 64; ++i) map[static_cast<uint8_t>(kB64[i])] = static_cast<int8_t>(i);
+        init = true;
+    }
+    std::vector<uint8_t> out;
+    out.reserve(n / 4 * 3);
+    uint32_t acc = 0;
+    int bits = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const int v = map[static_cast<uint8_t>(s[i])];
+        if (v < 0) continue;                           // padding and anything else
+        acc = (acc << 6) | static_cast<uint32_t>(v);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out.push_back(static_cast<uint8_t>((acc >> bits) & 0xFF));
+        }
+    }
+    return out;
+}
+
+// "AUDIO <id> <rate> <base64>": one block of interleaved floats from a page. Only one source at a time is
+// written: the first to play, until it has been quiet for half a second.
+void writeAudio(const std::string& line) {
+    static std::string source;
+    static std::chrono::steady_clock::time_point last;
+    if (!gRingOut || gAudioOut <= 0) return;
+    const size_t a = line.find(' '), b = line.find(' ', a + 1), c = line.find(' ', b + 1);
+    if (a == std::string::npos || b == std::string::npos || c == std::string::npos) return;
+    const std::string id = line.substr(a + 1, b - a - 1);
+    const double rate = std::atof(line.c_str() + b + 1);
+    const auto now = std::chrono::steady_clock::now();
+    if (!source.empty() && source != id && now - last < std::chrono::milliseconds(500)) return;
+    source = id;
+    last = now;
+    const std::vector<uint8_t> data = base64Decode(line.c_str() + c + 1, line.size() - c - 1);
+    const size_t ch = static_cast<size_t>(gAudioOut);
+    const size_t frames = data.size() / (ch * sizeof(float));
+    if (frames == 0 || frames > GRAMSCI_WEBVIEW_AUDIO_FRAMES || rate < 1000.0) return;
+    const uint64_t w = gRingOut->written.load(std::memory_order_relaxed);
+    for (size_t i = 0; i < frames; ++i) {
+        const size_t at = ((w + i) & (GRAMSCI_WEBVIEW_AUDIO_FRAMES - 1)) * ch;
+        std::memcpy(&gRingOut->data[at], data.data() + i * ch * sizeof(float), ch * sizeof(float));
+    }
+    gRingOut->channels.store(static_cast<uint32_t>(ch), std::memory_order_relaxed);
+    gRingOut->rate.store(static_cast<uint32_t>(rate), std::memory_order_relaxed);
+    gRingOut->written.store(w + frames, std::memory_order_release);
+}
+
+// Hands the frames Pure Data wrote since the last call to the page.
+void pumpAudioIn() {
+    static uint64_t readPos = 0;
+    if (!gRingIn || gAudioIn <= 0 || !gWeb || !gReady) return;
+    const size_t ch = static_cast<size_t>(gAudioIn);
+    const uint64_t written = gRingIn->written.load(std::memory_order_acquire);
+    const uint32_t rate = gRingIn->rate.load(std::memory_order_relaxed);
+    if (!rate || gRingIn->channels.load(std::memory_order_relaxed) != ch) return;
+    if (written < readPos || written - readPos > GRAMSCI_WEBVIEW_AUDIO_FRAMES / 2) readPos = written;
+    const size_t frames = static_cast<size_t>(written - readPos);
+    if (!frames) return;
+    std::vector<float> block(frames * ch);
+    for (size_t i = 0; i < frames; ++i) {
+        const size_t at = ((readPos + i) & (GRAMSCI_WEBVIEW_AUDIO_FRAMES - 1)) * ch;
+        std::memcpy(&block[i * ch], &gRingIn->data[at], ch * sizeof(float));
+    }
+    readPos = written;
+    const std::string js = "window.__grAudioIn && window.__grAudioIn('" +
+                           base64Encode(reinterpret_cast<const uint8_t*>(block.data()), block.size() * sizeof(float)) + "', " +
+                           std::to_string(rate) + ")";
+    gWeb->ExecuteScript(widen(js).c_str(), nullptr);
+}
+
 // ----------------------------------------------------------------------------- WebView2
 void onControllerReady(ICoreWebView2Controller* ctrl) {
     gController = ctrl;
@@ -325,6 +422,11 @@ void onControllerReady(ICoreWebView2Controller* ctrl) {
     std::string js = kBridgeJS;
     js += GR_PARAMS_JS;
     gWeb->AddScriptToExecuteOnDocumentCreated(widen(js).c_str(), nullptr);
+    if (gAudioIn > 0 || gAudioOut > 0) {
+        const std::string conf = "window.__grAudio = {in: " + std::to_string(gAudioIn) + ", out: " + std::to_string(gAudioOut) + "};";
+        gWeb->AddScriptToExecuteOnDocumentCreated(widen(conf).c_str(), nullptr);
+        gWeb->AddScriptToExecuteOnDocumentCreated(widen(GR_AUDIO_TAP_JS).c_str(), nullptr);
+    }
 
     EventRegistrationToken tok;
     auto* nav = new Handler<ICoreWebView2NavigationCompletedEventHandler, ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs*>(
@@ -354,6 +456,7 @@ void onControllerReady(ICoreWebView2Controller* ctrl) {
                 const std::string line = narrow(s);
                 CoTaskMemFree(s);
                 if (line.rfind("OUTLET", 0) == 0) writeOut(line);
+                else if (line.rfind("AUDIO ", 0) == 0) writeAudio(line);
             }
             return S_OK;
         });
@@ -361,6 +464,7 @@ void onControllerReady(ICoreWebView2Controller* ctrl) {
     msg->Release();
 
     gReady = true;
+    if (gAudioIn > 0) SetTimer(gWnd, kAudioTimerId, 20, nullptr);
     while (!gPending.empty()) {
         const std::string c = gPending.front();
         gPending.pop_front();
@@ -373,6 +477,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_TIMER:
         if (w == kTimerId) captureFrame();
+        else if (w == kAudioTimerId) pumpAudioIn();
         return 0;
     case WM_GR_COMMAND: {
         std::string* s = reinterpret_cast<std::string*>(l);
@@ -437,6 +542,12 @@ int main(int argc, char** argv) {
     void* base = MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, GRAMSCI_WEBVIEW_SHM_BYTES);
     if (!base) { std::fprintf(stderr, "MapViewOfFile falhou (%lu)\n", GetLastError()); return 1; }
     gShm = static_cast<WebViewShmHeader*>(base);
+    if (argc > 6) {
+        gAudioIn = std::clamp(std::atoi(argv[5]), 0, static_cast<int>(GRAMSCI_WEBVIEW_AUDIO_CHANNELS));
+        gAudioOut = std::clamp(std::atoi(argv[6]), 0, static_cast<int>(GRAMSCI_WEBVIEW_AUDIO_CHANNELS));
+    }
+    gRingOut = webviewShmAudio(base, 0);
+    gRingIn = webviewShmAudio(base, 1);
     if (gShm->magic != GRAMSCI_WEBVIEW_SHM_MAGIC) {
         gShm->width = gShm->height = gShm->stride = gShm->active_slot = 0;
         gShm->frame_hash = 0;

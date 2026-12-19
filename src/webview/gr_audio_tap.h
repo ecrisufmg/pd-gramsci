@@ -2,13 +2,21 @@
 // window.__grAudio = {in: N, out: M}. With out > 0, whatever the page connects to the speakers is posted to
 // the host instead. With in > 0, the host calls window.__grAudioIn() with the signal from Pure Data, which
 // the page gets as a WebAudio node from pd.audio.input(context).
+// macOS (WKWebView) posts objects through window.webkit.messageHandlers.pd; Windows (WebView2) posts the string
+// "AUDIO <id> <rate> <base64>" through window.chrome.webview.
 #pragma once
 
 static const char* const GR_AUDIO_TAP_JS = R"JS(
 (function () {
   var AC = window.AudioContext || window.webkitAudioContext;
   var cfg = window.__grAudio;
-  if (!AC || !cfg || !window.webkit || !window.webkit.messageHandlers.pd) return;
+  var wk = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pd;
+  var wv = window.chrome && window.chrome.webview;
+  if (!AC || !cfg || !(wk || wv)) return;
+  function post(id, rate, data) {
+    if (wk) wk.postMessage({type: 'audio', id: id, rate: rate, data: data});
+    else wv.postMessage('AUDIO ' + id + ' ' + rate + ' ' + data);
+  }
   var connect = AudioNode.prototype.connect, disconnect = AudioNode.prototype.disconnect;
   var taps = new WeakMap(), inputs = new WeakMap(), queues = [];
   var frameId = Math.floor(Math.random() * 1e9), contexts = 0;
@@ -34,8 +42,7 @@ static const char* const GR_AUDIO_TAP_JS = R"JS(
         for (var i = 0; i < len; i++) { out[i * n + c] = x[i]; peak = Math.max(peak, Math.abs(x[i])); }
       }
       quiet = peak > 0 ? 0 : quiet + 1;
-      if (quiet < 8) window.webkit.messageHandlers.pd.postMessage(
-        {type: 'audio', id: id, rate: ctx.sampleRate, data: base64(out)});
+      if (quiet < 8) post(id, ctx.sampleRate, base64(out));
     };
     t.channelCount = n; t.channelCountMode = 'explicit';
     t.channelInterpretation = n > 2 ? 'discrete' : 'speakers';
