@@ -15,6 +15,7 @@
  */
 
 #include "m_pd.h"
+#include "gr_fopen.h"
 #include "gr_dec_box.h"
 #include "gr_amb.h"
 #include "gr_conv.h"
@@ -82,7 +83,7 @@ t_class* amb_binaural_class = nullptr;
 // ---------------------------------------------------------------- files
 
 bool fileExists(const std::string& path) {
-    FILE* f = sys_fopen(path.c_str(), "rb");
+    FILE* f = gramsci::fopenUtf8(path.c_str(), "rb");
     if (!f) return false;
     std::fclose(f);
     return true;

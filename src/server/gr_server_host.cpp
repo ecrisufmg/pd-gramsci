@@ -27,6 +27,17 @@
  * One thread, non-blocking sockets and poll().
  */
 
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <iphlpapi.h>
+#include <bcrypt.h>
+#include <windows.h>
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#else
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
@@ -40,6 +51,7 @@
 #include <unistd.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
+#endif
 #endif
 
 #include <algorithm>
@@ -82,6 +94,61 @@ constexpr int kSendFlags = MSG_NOSIGNAL;
 constexpr int kSendFlags = 0;
 #endif
 
+// the channel with the parent: standard input and output (POSIX), or one socket that this program opens to the
+// parent (Windows: --ctl <port> --key <key>), which is both
+int g_in = 0, g_out = 1;
+
+#ifdef _WIN32
+inline void closeSock(int fd) { closesocket(static_cast<SOCKET>(fd)); }
+inline void closeFile(int fd) { _close(fd); }
+bool g_ctl_socket = false;                  // false: no parent, the lines go to the console (debugging)
+inline long ctlRead(char* b, size_t n) {
+    return g_ctl_socket ? recv(static_cast<SOCKET>(g_in), b, static_cast<int>(n), 0) : _read(g_in, b, static_cast<unsigned>(n));
+}
+inline long ctlWrite(const char* b, size_t n) {
+    return g_ctl_socket ? send(static_cast<SOCKET>(g_out), b, static_cast<int>(n), 0) : _write(g_out, b, static_cast<unsigned>(n));
+}
+inline long fileRead(int fd, char* b, size_t n) { return _read(fd, b, static_cast<unsigned>(n)); }
+inline bool wouldBlock() { return WSAGetLastError() == WSAEWOULDBLOCK; }
+inline bool interrupted() { return WSAGetLastError() == WSAEINTR; }
+inline bool connAborted() { return WSAGetLastError() == WSAECONNABORTED; }
+constexpr int SHUT_WR = SD_SEND;
+inline std::wstring widen(const std::string& s) {
+    if (s.empty()) return std::wstring();
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
+    std::wstring w(static_cast<size_t>(n > 0 ? n : 1), L'\0');
+    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, &w[0], n);
+    w.resize(n > 0 ? static_cast<size_t>(n) - 1 : 0);
+    return w;
+}
+inline std::string narrow(const std::wstring& w) {
+    if (w.empty()) return std::string();
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    std::string s(static_cast<size_t>(n > 0 ? n : 1), '\0');
+    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, &s[0], n, nullptr, nullptr);
+    s.resize(n > 0 ? static_cast<size_t>(n) - 1 : 0);
+    return s;
+}
+#else
+inline void closeSock(int fd) { close(fd); }
+inline void closeFile(int fd) { close(fd); }
+inline long ctlRead(char* b, size_t n) { return read(g_in, b, n); }
+inline long ctlWrite(const char* b, size_t n) { return write(g_out, b, n); }
+inline long fileRead(int fd, char* b, size_t n) { return read(fd, b, n); }
+inline bool wouldBlock() { return errno == EAGAIN || errno == EWOULDBLOCK; }
+inline bool interrupted() { return errno == EINTR; }
+inline bool connAborted() { return errno == ECONNABORTED; }
+#endif
+
+#ifdef _WIN32
+inline int portablePoll(pollfd* f, size_t n, int ms) {
+    if (n == 0) { Sleep(static_cast<DWORD>(ms)); return 0; }
+    return WSAPoll(f, static_cast<ULONG>(n), ms);
+}
+#else
+inline int portablePoll(pollfd* f, size_t n, int ms) { return poll(f, static_cast<nfds_t>(n), ms); }
+#endif
+
 volatile std::sig_atomic_t g_quit = 0;
 void onSignal(int) { g_quit = 1; }
 
@@ -101,8 +168,77 @@ std::string trim(const std::string& s) {
 }
 
 bool setNonBlocking(int fd) {
+#ifdef _WIN32
+    u_long on = 1;
+    return ioctlsocket(static_cast<SOCKET>(fd), FIONBIO, &on) == 0;
+#else
     const int fl = fcntl(fd, F_GETFL, 0);
     return fl >= 0 && fcntl(fd, F_SETFL, fl | O_NONBLOCK) == 0;
+#endif
+}
+
+bool isDirectory(const std::string& path) {
+#ifdef _WIN32
+    const DWORD a = GetFileAttributesW(widen(path).c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+#else
+    struct stat st{};
+    return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+// the canonical path (symbolic links resolved), with forward slashes; false if it does not exist
+bool realPath(const std::string& path, std::string& out) {
+#ifdef _WIN32
+    const HANDLE h = CreateFileW(widen(path).c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                 OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    std::wstring w(MAX_PATH * 4, L'\0');
+    DWORD n = GetFinalPathNameByHandleW(h, &w[0], static_cast<DWORD>(w.size()), VOLUME_NAME_DOS);
+    if (n >= w.size()) {
+        w.resize(n + 1);
+        n = GetFinalPathNameByHandleW(h, &w[0], static_cast<DWORD>(w.size()), VOLUME_NAME_DOS);
+    }
+    CloseHandle(h);
+    if (n == 0 || n >= w.size()) return false;
+    w.resize(n);
+    if (w.compare(0, 8, L"\\\\?\\UNC\\") == 0) w = L"\\\\" + w.substr(8);
+    else if (w.compare(0, 4, L"\\\\?\\") == 0) w = w.substr(4);
+    out = narrow(w);
+    for (char& c : out)
+        if (c == '\\') c = '/';
+    return true;
+#else
+    char buf[PATH_MAX];
+    if (!realpath(path.c_str(), buf)) return false;
+    out = buf;
+    return true;
+#endif
+}
+
+// opens a regular file for reading; false if it is not one. `size` gets its length
+bool openRegular(const std::string& path, int& fd, uint64_t& size) {
+#ifdef _WIN32
+    fd = _wopen(widen(path).c_str(), _O_RDONLY | _O_BINARY);
+    struct _stat64 st{};
+    if (fd < 0 || _fstat64(fd, &st) != 0 || !(st.st_mode & _S_IFREG)) {
+        if (fd >= 0) _close(fd);
+        fd = -1;
+        return false;
+    }
+    size = static_cast<uint64_t>(st.st_size);
+    return true;
+#else
+    fd = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st{};
+    if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        if (fd >= 0) close(fd);
+        fd = -1;
+        return false;
+    }
+    size = static_cast<uint64_t>(st.st_size);
+    return true;
+#endif
 }
 
 // ------------------------------------------------------------------ SHA-1 and base64 (WebSocket handshake)
@@ -194,9 +330,13 @@ bool sameSecret(const std::string& a, const std::string& b) {
 
 std::string randomToken() {
     uint8_t raw[16];
+#ifdef _WIN32
+    const bool ok = BCryptGenRandom(nullptr, raw, sizeof raw, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+#else
     const int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
     const bool ok = fd >= 0 && read(fd, raw, sizeof raw) == static_cast<ssize_t>(sizeof raw);
     if (fd >= 0) close(fd);
+#endif
     if (!ok) return {};
     std::string s;
     char b[3];
@@ -214,6 +354,30 @@ struct Iface {
 
 std::vector<Iface> interfaces() {
     std::vector<Iface> out;
+#ifdef _WIN32
+    ULONG size = 32 * 1024;
+    std::vector<uint8_t> buf(size);
+    ULONG rc = GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
+                                    nullptr, reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buf.data()), &size);
+    if (rc == ERROR_BUFFER_OVERFLOW) {
+        buf.resize(size);
+        rc = GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
+                                  nullptr, reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buf.data()), &size);
+    }
+    if (rc != NO_ERROR) return out;
+    for (IP_ADAPTER_ADDRESSES* a = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buf.data()); a; a = a->Next) {
+        if (a->OperStatus != IfOperStatusUp || a->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
+        // the names of Windows adapters are not en0 or eth0: wireless and wired ones are told apart by type
+        const char* kind = a->IfType == IF_TYPE_IEEE80211 ? "wl" : a->IfType == IF_TYPE_ETHERNET_CSMACD ? "eth" : "";
+        for (IP_ADAPTER_UNICAST_ADDRESS* u = a->FirstUnicastAddress; u; u = u->Next) {
+            if (!u->Address.lpSockaddr || u->Address.lpSockaddr->sa_family != AF_INET) continue;
+            char b[INET_ADDRSTRLEN];
+            if (InetNtopA(AF_INET, &reinterpret_cast<sockaddr_in*>(u->Address.lpSockaddr)->sin_addr, b, sizeof b))
+                out.push_back({kind, b});
+        }
+    }
+    return out;
+#else
     ifaddrs* list = nullptr;
     if (getifaddrs(&list) != 0) return out;
     for (ifaddrs* i = list; i; i = i->ifa_next) {
@@ -225,6 +389,7 @@ std::vector<Iface> interfaces() {
     }
     freeifaddrs(list);
     return out;
+#endif
 }
 
 // the address other devices of the local network are most likely to reach
@@ -362,8 +527,8 @@ struct Client {
     double born = 0, last_rx = 0, last_tx = 0, last_ping = 0, closing_since = 0;
 
     ~Client() {
-        if (file >= 0) close(file);
-        if (fd >= 0) close(fd);
+        if (file >= 0) closeFile(file);
+        if (fd >= 0) closeSock(fd);
     }
     size_t pending() const { return out.size() - out_off; }
     void queue(const std::string& data) {
@@ -377,10 +542,14 @@ public:
     explicit Server(Options o) : opt_(std::move(o)) {}
 
     int run() {
-        const int fl = fcntl(STDOUT_FILENO, F_GETFL, 0);
-        const bool tty = isatty(STDOUT_FILENO) != 0;
-        if (fl >= 0 && !tty) fcntl(STDOUT_FILENO, F_SETFL, fl | O_NONBLOCK);
+#ifdef _WIN32
+        parent_ = 0;                                  // the end of the channel tells that the parent is gone
+#else
+        const int fl = fcntl(g_out, F_GETFL, 0);
+        const bool tty = isatty(g_out) != 0;
+        if (fl >= 0 && !tty) fcntl(g_out, F_SETFL, fl | O_NONBLOCK);
         parent_ = getppid();
+#endif
         const bool ok = listenSocket();
         if (ok) {
             announce();
@@ -388,8 +557,10 @@ public:
             shutdownClients();
         }
         flushStdout(true);
-        if (fl >= 0 && !tty) fcntl(STDOUT_FILENO, F_SETFL, fl);
-        if (listen_ >= 0) close(listen_);
+#ifndef _WIN32
+        if (fl >= 0 && !tty) fcntl(g_out, F_SETFL, fl);
+#endif
+        if (listen_ >= 0) closeSock(listen_);
         return ok ? 0 : 1;
     }
 
@@ -427,13 +598,15 @@ private:
         const double until = now() + 0.2;
         size_t off = 0;
         while (off < stdout_buf_.size()) {
-            const ssize_t n = write(STDOUT_FILENO, stdout_buf_.data() + off, stdout_buf_.size() - off);
+            const long n = ctlWrite(stdout_buf_.data() + off, stdout_buf_.size() - off);
             if (n > 0) { off += static_cast<size_t>(n); continue; }
-            if (n < 0 && errno == EINTR) continue;
-            if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            if (n < 0 && interrupted()) continue;
+            if (n < 0 && wouldBlock()) {
                 if (!wait || now() > until) break;
-                pollfd p{STDOUT_FILENO, POLLOUT, 0};
-                poll(&p, 1, 20);
+                pollfd p{};
+                p.fd = static_cast<decltype(p.fd)>(g_out);
+                p.events = POLLOUT;
+                portablePoll(&p, 1, 20);
                 continue;
             }
             quit_ = true;            // the reader is gone
@@ -444,6 +617,16 @@ private:
     }
 
     // -------------------------------------------------------------- start
+    static std::string lastError() {
+#ifdef _WIN32
+        const int e = WSAGetLastError();
+        if (e == WSAEADDRINUSE || e == WSAEACCES) return "Address already in use";
+        return "error " + std::to_string(e);
+#else
+        return std::strerror(errno);
+#endif
+    }
+
     bool listenSocket() {
         auto fail = [this](const std::string& why) {
             emitError("cannot listen on port " + std::to_string(opt_.port) + ": " + why);
@@ -451,29 +634,34 @@ private:
         };
         // with SO_REUSEADDR, BSD systems let a second server bind a port that is already served
         if (opt_.port > 0) {
-            const int probe = socket(AF_INET, SOCK_STREAM, 0);
+            const int probe = static_cast<int>(socket(AF_INET, SOCK_STREAM, 0));
             if (probe >= 0) {
                 sockaddr_in a{};
                 a.sin_family = AF_INET;
                 a.sin_port = htons(static_cast<uint16_t>(opt_.port));
                 a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
                 const bool busy = connect(probe, reinterpret_cast<sockaddr*>(&a), sizeof a) == 0;
-                close(probe);
+                closeSock(probe);
                 if (busy) return fail("Address already in use");
             }
         }
-        listen_ = socket(AF_INET, SOCK_STREAM, 0);
-        if (listen_ < 0) return fail(std::strerror(errno));
-        fcntl(listen_, F_SETFD, FD_CLOEXEC);
+        listen_ = static_cast<int>(socket(AF_INET, SOCK_STREAM, 0));
+        if (listen_ < 0) return fail(lastError());
         const int one = 1;
+#ifdef _WIN32
+        // SO_REUSEADDR would let another program take over a port that is being served
+        setsockopt(listen_, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&one), sizeof one);
+#else
+        fcntl(listen_, F_SETFD, FD_CLOEXEC);
         setsockopt(listen_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+#endif
         sockaddr_in a{};
         a.sin_family = AF_INET;
         a.sin_port = htons(static_cast<uint16_t>(opt_.port));
         a.sin_addr.s_addr = htonl(opt_.lan ? INADDR_ANY : INADDR_LOOPBACK);
         if (bind(listen_, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || listen(listen_, 32) != 0 ||
             !setNonBlocking(listen_))
-            return fail(std::strerror(errno));
+            return fail(lastError());
         socklen_t len = sizeof a;
         getsockname(listen_, reinterpret_cast<sockaddr*>(&a), &len);
         port_ = ntohs(a.sin_port);
@@ -495,9 +683,7 @@ private:
         j["local"] = urlFor("127.0.0.1");
         j["token"] = opt_.token;
         emit(j.dump(-1, ' ', false, json::error_handler_t::replace), false);
-        struct stat st{};
-        if (stat(opt_.root.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))
-            emitError("page folder not found: " + opt_.root);
+        if (!isDirectory(opt_.root)) emitError("page folder not found: " + opt_.root);
     }
 
     // -------------------------------------------------------------- loop
@@ -509,19 +695,31 @@ private:
             fds.clear();
             who.clear();
             auto add = [&](int fd, short events, Client* c) {
-                fds.push_back({fd, events, 0});
+                pollfd p{};
+                p.fd = static_cast<decltype(p.fd)>(fd);
+                p.events = events;
+                fds.push_back(p);
                 who.push_back(c);
             };
             if (now() >= accept_pause_) add(listen_, POLLIN, nullptr);
-            if (opt_.use_stdin) add(STDIN_FILENO, POLLIN, nullptr);
-            if (!stdout_buf_.empty()) add(STDOUT_FILENO, POLLOUT, nullptr);
+            if (g_in == g_out) {                         // one socket for both directions: one entry
+                if (opt_.use_stdin || !stdout_buf_.empty())
+                    add(g_in, static_cast<short>((opt_.use_stdin ? POLLIN : 0) | (stdout_buf_.empty() ? 0 : POLLOUT)), nullptr);
+            } else {
+                if (opt_.use_stdin) add(g_in, POLLIN, nullptr);
+                if (!stdout_buf_.empty()) add(g_out, POLLOUT, nullptr);
+            }
             for (auto& c : clients_) {
                 short ev = c->state == Client::Writing ? 0 : POLLIN;
                 if (c->pending() || c->file >= 0) ev |= POLLOUT;
                 add(c->fd, ev, c.get());
             }
-            const int n = poll(fds.data(), static_cast<nfds_t>(fds.size()), 500);
+            const int n = portablePoll(fds.data(), fds.size(), 500);
+#ifdef _WIN32
+            if (n < 0) break;
+#else
             if (n < 0 && errno != EINTR) break;
+#endif
             if (n > 0) {
                 for (size_t i = 0; i < fds.size(); ++i) {
                     const short r = fds[i].revents;
@@ -532,9 +730,10 @@ private:
                         if (r & (POLLERR | POLLNVAL)) c->dead = true;
                         if (!c->dead && (r & (POLLIN | POLLHUP))) readClient(*c);
                         if (!c->dead && (r & POLLOUT)) writeClient(*c);
-                    } else if (fds[i].fd == listen_) {
+                    } else if (fds[i].fd == static_cast<decltype(fds[i].fd)>(listen_)) {
                         acceptClients();
-                    } else if (fds[i].fd == STDIN_FILENO && opt_.use_stdin) {
+                    } else if (fds[i].fd == static_cast<decltype(fds[i].fd)>(g_in) && opt_.use_stdin &&
+                               (r & (POLLIN | POLLHUP | POLLERR))) {
                         readStdin();
                     }
                 }
@@ -570,7 +769,9 @@ private:
     }
 
     void housekeeping() {
+#ifndef _WIN32
         if (opt_.use_stdin && parent_ > 1 && getppid() != parent_) quit_ = true;
+#endif
         const double t = now();
         for (auto& c : clients_) {
             if (c->dead) continue;
@@ -592,9 +793,9 @@ private:
 
     void acceptClients() {
         for (int k = 0; k < 16; ++k) {
-            const int fd = accept(listen_, nullptr, nullptr);
+            const int fd = static_cast<int>(accept(listen_, nullptr, nullptr));
             if (fd < 0) {
-                if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR && errno != ECONNABORTED)
+                if (!wouldBlock() && !interrupted() && !connAborted())
                     accept_pause_ = now() + 1.0;      // out of descriptors: do not spin
                 return;
             }
@@ -606,12 +807,16 @@ private:
                 if (c->state == Client::Reading && (!oldest || c->born < oldest->born)) oldest = c.get();
             }
             if (alive >= kMaxConnections) {
-                if (!oldest) { close(fd); continue; }
+                if (!oldest) { closeSock(fd); continue; }
                 oldest->dead = true;
             }
-            fcntl(fd, F_SETFD, FD_CLOEXEC);
             const int one = 1;
+#ifdef _WIN32
+            setsockopt(static_cast<SOCKET>(fd), IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
+#else
+            fcntl(fd, F_SETFD, FD_CLOEXEC);
             setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+#endif
 #ifdef SO_NOSIGPIPE
             setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 #endif
@@ -626,8 +831,8 @@ private:
     // -------------------------------------------------------------- input from the parent
     void readStdin() {
         char buf[65536];
-        const ssize_t n = read(STDIN_FILENO, buf, sizeof buf);
-        if (n == 0 || (n < 0 && errno != EINTR && errno != EAGAIN)) { quit_ = true; return; }
+        const long n = ctlRead(buf, sizeof buf);
+        if (n == 0 || (n < 0 && !interrupted() && !wouldBlock())) { quit_ = true; return; }
         if (n < 0) return;
         size_t start = 0;
         const size_t len = static_cast<size_t>(n);
@@ -669,10 +874,10 @@ private:
     void readClient(Client& c) {
         char buf[16384];
         for (int k = 0; k < 4 && !c.dead; ++k) {
-            const ssize_t n = recv(c.fd, buf, sizeof buf, 0);
+            const long n = static_cast<long>(recv(c.fd, buf, sizeof buf, 0));
             if (n == 0) { c.dead = true; return; }
             if (n < 0) {
-                if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) c.dead = true;
+                if (!wouldBlock() && !interrupted()) c.dead = true;
                 return;
             }
             c.last_rx = now();
@@ -691,10 +896,10 @@ private:
                 if (c.file >= 0) {
                     char buf[65536];
                     const size_t want = static_cast<size_t>(std::min<uint64_t>(sizeof buf, c.file_left));
-                    const ssize_t n = want ? read(c.file, buf, want) : 0;
+                    const long n = want ? fileRead(c.file, buf, want) : 0;
                     if (n <= 0) {
                         if (c.file_left) c.dead = true;      // the file shrank
-                        close(c.file);
+                        closeFile(c.file);
                         c.file = -1;
                         continue;
                     }
@@ -704,9 +909,9 @@ private:
                     break;
                 }
             }
-            const ssize_t n = send(c.fd, c.out.data() + c.out_off, c.pending(), kSendFlags);
+            const long n = static_cast<long>(send(c.fd, c.out.data() + c.out_off, static_cast<int>(c.pending()), kSendFlags));
             if (n < 0) {
-                if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) c.dead = true;
+                if (!wouldBlock() && !interrupted()) c.dead = true;
                 return;
             }
             c.out_off += static_cast<size_t>(n);
@@ -881,6 +1086,11 @@ private:
 
     static bool inside(const std::string& path, const std::string& root) {
         if (root == "/") return true;
+#ifdef _WIN32
+        // file names are not case sensitive
+        const std::string p = lower(path), r = lower(root);
+        return p == r || p.compare(0, r.size() + 1, r + "/") == 0;
+#endif
         return path == root || path.compare(0, root.size() + 1, root + "/") == 0;
     }
 
@@ -904,14 +1114,12 @@ private:
             }
             start = end + 1;
         }
-        char real_root[PATH_MAX], real[PATH_MAX];
-        if (opt_.root.empty() || !realpath(opt_.root.c_str(), real_root)) { notFound(); return; }
+        std::string real_root, real;
+        if (opt_.root.empty() || !realPath(opt_.root, real_root)) { notFound(); return; }
         std::string full = real_root;
         for (const auto& s : parts) full += "/" + s;
-        if (!realpath(full.c_str(), real) || !inside(real, real_root)) { notFound(); return; }
-        struct stat st{};
-        if (stat(real, &st) != 0) { notFound(); return; }
-        if (S_ISDIR(st.st_mode)) {
+        if (!realPath(full, real) || !inside(real, real_root)) { notFound(); return; }
+        if (isDirectory(real)) {
             if (path.back() != '/') {
                 std::string to;
                 for (const auto& s : parts) to += "/" + percentEncode(s);
@@ -920,17 +1128,17 @@ private:
                 respond(c, "301 Moved Permanently", "moved\n", "Location: " + to + "\r\n", head);
                 return;
             }
-            const std::string index = std::string(real) + "/index.html";
-            if (!realpath(index.c_str(), real) || !inside(real, real_root)) { notFound(); return; }
+            const std::string index = real + "/index.html";
+            if (!realPath(index, real) || !inside(real, real_root)) { notFound(); return; }
         }
-        const int fd = open(real, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
-        if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
-            if (fd >= 0) close(fd);
+        int fd = -1;
+        uint64_t file_size = 0;
+        if (!openRegular(real, fd, file_size)) {
             notFound();
             return;
         }
         std::string h = std::string("HTTP/1.1 200 OK\r\nContent-Type: ") + mimeType(real) +
-                        "\r\nContent-Length: " + std::to_string(static_cast<unsigned long long>(st.st_size)) +
+                        "\r\nContent-Length: " + std::to_string(static_cast<unsigned long long>(file_size)) +
                         "\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"
                         "X-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: no-referrer\r\n"
                         "Cross-Origin-Resource-Policy: same-origin\r\n";
@@ -939,10 +1147,10 @@ private:
         c.queue(h + "\r\n");
         c.state = Client::Writing;
         c.in.clear();
-        if (head) close(fd);
+        if (head) closeFile(fd);
         else {
             c.file = fd;
-            c.file_left = static_cast<uint64_t>(st.st_size);
+            c.file_left = file_size;
         }
     }
 
@@ -1040,8 +1248,17 @@ private:
 };
 
 std::string programFolder(const char* argv0) {
-    char buf[PATH_MAX], real[PATH_MAX];
     std::string path = argv0 ? argv0 : "";
+#ifdef _WIN32
+    std::wstring w(MAX_PATH * 4, L'\0');
+    const DWORD got = GetModuleFileNameW(nullptr, &w[0], static_cast<DWORD>(w.size()));
+    if (got > 0 && got < w.size()) path = narrow(w.substr(0, got));
+    for (char& c : path)
+        if (c == '\\') c = '/';
+    const size_t slash = path.find_last_of('/');
+    return slash == std::string::npos ? "." : path.substr(0, slash);
+#else
+    char buf[PATH_MAX], real[PATH_MAX];
 #ifdef __APPLE__
     uint32_t size = sizeof buf;
     if (_NSGetExecutablePath(buf, &size) == 0) path = buf;
@@ -1052,6 +1269,7 @@ std::string programFolder(const char* argv0) {
     if (realpath(path.c_str(), real)) path = real;
     const size_t slash = path.find_last_of('/');
     return slash == std::string::npos ? "." : path.substr(0, slash);
+#endif
 }
 
 void usage(FILE* out) {
@@ -1062,6 +1280,7 @@ void usage(FILE* out) {
                  "  --lan       accept connections from the local network; a token is required\n"
                  "  --token     require ?token=<text> (also: environment variable GR_SERVER_TOKEN)\n"
                  "  --no-stdin  do not read standard input; stop with Ctrl-C or SIGTERM\n"
+                 "  --ctl <port> --key <key>  (Windows) talk to the parent through this local port instead of stdin and stdout\n"
                  "Messages are lines such as {\"a\":\"/gr/patch/slider-0\",\"v\":[0.5]} on stdin and stdout.\n");
 }
 
@@ -1070,6 +1289,8 @@ void usage(FILE* out) {
 int main(int argc, char** argv) {
     Options opt;
     bool has_root = false;
+    int ctl_port = 0;
+    std::string ctl_key;
     if (const char* t = std::getenv("GR_SERVER_TOKEN")) opt.token = t;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -1089,6 +1310,12 @@ int main(int argc, char** argv) {
             ++i;
         } else if (a == "--token" && value) {
             opt.token = value;
+            ++i;
+        } else if (a == "--ctl" && value) {
+            ctl_port = std::atoi(value);
+            ++i;
+        } else if (a == "--key" && value) {
+            ctl_key = value;
             ++i;
         } else if (a == "--lan") {
             opt.lan = true;
@@ -1110,9 +1337,33 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+#ifdef _WIN32
+    WSADATA wsa;
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+    if (ctl_port > 0) {
+        SOCKET c = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_port = htons(static_cast<uint16_t>(ctl_port));
+        a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        if (c == INVALID_SOCKET || connect(c, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 ||
+            send(c, ctl_key.data(), static_cast<int>(ctl_key.size()), 0) != static_cast<int>(ctl_key.size()) ||
+            !setNonBlocking(static_cast<int>(c))) {
+            std::fprintf(stderr, "gr_server_host: cannot reach the parent\n");
+            return 1;
+        }
+        g_in = g_out = static_cast<int>(c);
+        g_ctl_socket = true;
+    } else {
+        opt.use_stdin = false;                       // no parent: stop with Ctrl-C
+    }
+    std::signal(SIGINT, onSignal);
+    std::signal(SIGTERM, onSignal);
+#else
     std::signal(SIGPIPE, SIG_IGN);
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
     std::signal(SIGHUP, onSignal);
+#endif
     return Server(std::move(opt)).run();
 }

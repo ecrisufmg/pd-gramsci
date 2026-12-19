@@ -156,12 +156,14 @@ endif
 TARGETS := $(DIST)/gr.slider.$(EXT) $(DIST)/gr.gain~.$(EXT) $(DIST)/gr.g~.$(EXT) $(DIST)/gr.radar.$(EXT) $(DIST)/gr.playlist~.$(EXT) $(DIST)/gr.ddmenu.$(EXT) $(DIST)/gr.rslider.$(EXT) $(DIST)/gr.vu.$(EXT) $(DIST)/gr.clock.$(EXT) $(DIST)/gr.cue.$(EXT) $(DIST)/gr.numbox.$(EXT) $(DIST)/gr.f.$(EXT) $(DIST)/gr.message.$(EXT) $(DIST)/gr.m.$(EXT) $(DIST)/gr.list.$(EXT) $(DIST)/gr.l.$(EXT) $(DIST)/gr.play_ctl.$(EXT) $(DIST)/gr.rec_ctl.$(EXT) $(DIST)/gr.amb.enc~.$(EXT) $(DIST)/gr.amb.dec~.$(EXT) $(DIST)/gr.amb.binaural~.$(EXT) $(DIST)/gr.amb.rot~.$(EXT) $(DIST)/gr.amb.manipulate~.$(EXT) $(DIST)/gr.amb.mic~.$(EXT) $(DIST)/gr.amb.conv~.$(EXT) $(DIST)/gr.amb.tofx~.$(EXT) $(DIST)/gr.amb.fromfx~.$(EXT) $(DIST)/gr.spat.speakers.$(EXT) $(DIST)/gr.spat.3d.$(EXT) $(DIST)/gr.spat.phys.$(EXT) $(DIST)/gr.spat.2d.$(EXT) $(DIST)/gr.spat.pan~.$(EXT) $(DIST)/gr.soundview~.$(EXT) $(DIST)/gr.sonogram~.$(EXT) $(DIST)/gr.buf~.$(EXT) $(DIST)/gr.play~.$(EXT) $(DIST)/gr.rec~.$(EXT) $(DIST)/gr.diskrec~.$(EXT) $(DIST)/gr.toggle.$(EXT) $(DIST)/gr.tgl.$(EXT) $(DIST)/gr.button.$(EXT) $(DIST)/gr.knob.$(EXT) $(DIST)/gr.tab.$(EXT) $(DIST)/gr.ctl.$(EXT) $(DIST)/gr.radio.$(EXT) $(DIST)/gr.checkbox.$(EXT) $(DIST)/gr.prop.$(EXT) $(DIST)/gr.text.$(EXT) $(DIST)/gr.svg.$(EXT) $(DIST)/gr.panel.$(EXT) $(DIST)/gr.config.$(EXT) $(DIST)/gr.amsci.$(EXT) $(DIST)/gr.piano.$(EXT) $(DIST)/gr.colorpicker.$(EXT) $(DIST)/gr.seq.$(EXT) $(DIST)/gr.mtx_ctl.$(EXT) $(DIST)/gr.filter_ctl.$(EXT) $(DIST)/gr.eq~.$(EXT) $(DIST)/gr.pan2d_ctl.$(EXT) $(DIST)/gr.nodes.$(EXT) $(DIST)/gr.multislider.$(EXT) $(DIST)/gr.shift~.$(EXT) $(DIST)/gr.bus~.$(EXT) $(DIST)/gr.mco~.$(EXT) $(DIST)/gr.amb.fdnreverb~.$(EXT) $(DIST)/gr.bufgrain~.$(EXT) $(DIST)/gr.amb.bufgrain~.$(EXT) $(DIST)/gr.sustain~.$(EXT) $(DIST)/gr.amb.sustain~.$(EXT) $(DIST)/gr.osc.send.$(EXT) $(DIST)/gr.osc.receive.$(EXT) $(DIST)/gr.osc.route.$(EXT) $(DIST)/gr.osc.monitor.$(EXT) $(DIST)/gr.mci~.$(EXT) $(DIST)/gr.adc~.$(EXT) $(DIST)/gr.dac~.$(EXT) $(DIST)/gr.patchbay~.$(EXT) $(DIST)/gr.preset.$(EXT) $(DIST)/gr.oscil.$(EXT) $(DIST)/gr.oscil~.$(EXT) $(DIST)/gr.line.$(EXT) $(DIST)/gr.line~.$(EXT) $(DIST)/gr.send~.$(EXT) $(DIST)/gr.s~.$(EXT) $(DIST)/gr.receive~.$(EXT) $(DIST)/gr.r~.$(EXT) $(DIST)/gr.phys.exc~.$(EXT) $(DIST)/gr.phys.mallet~.$(EXT) $(DIST)/gr.phys.exc.mallet~.$(EXT) $(DIST)/gr.phys.pluck~.$(EXT) $(DIST)/gr.phys.exc.pluck~.$(EXT) $(DIST)/gr.phys.exc.grain~.$(EXT) $(DIST)/gr.phys.exc.noise~.$(EXT) $(DIST)/gr.phys.gen~.$(EXT) $(DIST)/gr.phys.gen.jet~.$(EXT) $(DIST)/gr.phys.gen.reed~.$(EXT) $(DIST)/gr.phys.gen.freereed~.$(EXT) $(DIST)/gr.phys.gen.lip~.$(EXT) $(DIST)/gr.phys.gen.vocal~.$(EXT) $(DIST)/gr.phys.med~.$(EXT) $(DIST)/gr.phys.med.bow~.$(EXT) $(DIST)/gr.phys.med.hammer~.$(EXT) $(DIST)/gr.phys.med.plectrum~.$(EXT) $(DIST)/gr.phys.med.contact~.$(EXT) $(DIST)/gr.phys.tx.pickup~.$(EXT) $(DIST)/gr.phys.tx.driver~.$(EXT) $(DIST)/gr.phys.prim~.$(EXT) $(DIST)/gr.phys.prim.mass~.$(EXT) $(DIST)/gr.phys.prim.spring~.$(EXT) $(DIST)/gr.phys.prim.damper~.$(EXT) $(DIST)/gr.phys.res~.$(EXT) $(DIST)/gr.phys.res.string~.$(EXT) $(DIST)/gr.phys.res.bore~.$(EXT) $(DIST)/gr.phys.res.bar~.$(EXT) $(DIST)/gr.phys.res.plate~.$(EXT) $(DIST)/gr.phys.res.modal~.$(EXT) $(DIST)/gr.phys.res.cavity~.$(EXT) $(DIST)/gr.phys.res.spring~.$(EXT) $(DIST)/gr.phys.res.fdn~.$(EXT) $(DIST)/gr.phys.cpl.bridge~.$(EXT) $(DIST)/gr.phys.cpl.junction~.$(EXT) $(DIST)/gr.phys.cpl.sympathetic~.$(EXT) $(DIST)/gr.phys.shp.formant~.$(EXT) $(DIST)/gr.phys.shp.env~.$(EXT) $(DIST)/gr.phys.ctl.tonehole~.$(EXT) $(DIST)/gr.phys.ctl.valve~.$(EXT) $(DIST)/gr.phys.acc.mute~.$(EXT) $(DIST)/gr.phys.acc.damper~.$(EXT) $(DIST)/gr.phys.acc.prep~.$(EXT) $(DIST)/gr.phys.tube~.$(EXT) $(DIST)/gr.phys.plate~.$(EXT) $(DIST)/gr.phys.string~.$(EXT) $(DIST)/gr.phys.bore~.$(EXT) $(DIST)/gr.phys.couple~.$(EXT) $(DIST)/gr.phys.junction~.$(EXT) $(DIST)/gr.phys.fdnbody~.$(EXT) $(DIST)/gr.phys.rad~.$(EXT) $(DIST)/gr.phys.bow~.$(EXT) $(DIST)/gr.phys.bowed~.$(EXT) $(DIST)/gr.phys.modal~.$(EXT) $(DIST)/gr.phys.reed~.$(EXT) $(DIST)/gr.phys.flute~.$(EXT) $(DIST)/gr.phys.jet~.$(EXT) $(DIST)/gr.phys.freereed~.$(EXT) $(WEBVIEW_TARGETS) $(MOVIE_TARGETS) $(AGENT_TARGETS)
 
 # gr.osc.control (OSC view of the objects of a patch) and gr.net.server (web page and WebSocket bridge).
-# The server runs in a helper process; no Windows helper yet.
+# The server runs in a helper process.
 TARGETS += $(DIST)/gr.osc.control.$(EXT)
 ifeq ($(PLATFORM),darwin)
     SERVER_HOST := $(DIST)/gr_server_host
 else ifeq ($(PLATFORM),linux)
     SERVER_HOST := $(DIST)/gr_server_host.l_amd64
+else
+    SERVER_HOST := $(DIST)/gr_server_host.exe
 endif
 ifneq ($(SERVER_HOST),)
     TARGETS += $(DIST)/gr.net.server.$(EXT) $(SERVER_HOST)
@@ -171,7 +173,7 @@ endif
 .DEFAULT_GOAL := all
 -include local.mk
 
-all: $(TARGETS) $(EXTRA_TARGETS)
+# 'all' is declared at the end of the file: its prerequisites are expanded where the rule is read, after every 'TARGETS +='
 
 # gr.oscil and gr.oscil~, no graphical interface: the same source under both names
 $(DIST)/gr.oscil.$(EXT) $(DIST)/gr.oscil~.$(EXT): $(SRC)/objects/oscil.cpp
@@ -577,10 +579,16 @@ $(DIST)/gr.osc.monitor.$(EXT): $(SRC)/objects/osc_monitor.cpp $(SRC)/core/gr_key
 $(DIST)/gr.osc.control.$(EXT): $(SRC)/objects/osc_control.cpp $(SRC)/core/gr_scope.h $(CORE) $(SRC)/core/gr_props.h $(call PROPS_O,osc_control)
 	$(CXX) $(CXXFLAGS) $(PROPS_FLAGS) $< $(call PROPS_O,osc_control) -o $@ $(LDFLAGS) $(PROPS_LD)
 $(DIST)/gr.net.server.$(EXT): $(SRC)/objects/server.cpp $(CORE) $(SRC)/core/gr_props.h $(SRC)/third_party/nlohmann/json.hpp $(call PROPS_O,server)
-	$(CXX) $(CXXFLAGS) $(PROPS_FLAGS) $< $(call PROPS_O,server) -o $@ $(LDFLAGS) $(PROPS_LD)
+	$(CXX) $(CXXFLAGS) $(PROPS_FLAGS) $< $(call PROPS_O,server) -o $@ $(LDFLAGS) $(PROPS_LD) $(OSC_LD)
 ifneq ($(SERVER_HOST),)
+ifeq ($(PLATFORM),windows)
+# Windows: the helper talks to Pd through a local socket (--ctl), not through stdin and stdout
+$(SERVER_HOST): $(SRC)/server/gr_server_host.cpp $(SRC)/third_party/nlohmann/json.hpp
+	$(CXX) -std=c++17 -O2 -Wall -Wextra $(WIN_HOST_STRIP_FLAGS) $< -o $@ -static -static-libgcc -static-libstdc++ -lws2_32 -liphlpapi -lbcrypt
+else
 $(SERVER_HOST): $(SRC)/server/gr_server_host.cpp $(SRC)/third_party/nlohmann/json.hpp
 	$(CXX) -std=c++17 -O2 -Wall -Wextra $(HOST_ARCHFLAGS) $< -o $@ -lpthread
+endif
 endif
 
 $(DIST)/gr.amb.fdnreverb~.$(EXT): $(SRC)/objects/fdn_reverb_tilde.cpp $(CORE) $(SRC)/core/gr_fdn.h $(SRC)/core/gr_amb.h $(SRC)/core/gr_props.h $(call PROPS_O,fdn_reverb_tilde)
@@ -686,3 +694,5 @@ clean:
 	rm -f $(DIST)/gr.*.$(EXT) $(DIST)/gr.*.$(LEGACY_EXT) $(CLEAN_EXTRA)
 
 .PHONY: all clean
+
+all: $(TARGETS) $(EXTRA_TARGETS)

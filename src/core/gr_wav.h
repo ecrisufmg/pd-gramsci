@@ -7,6 +7,7 @@
 #pragma once
 
 #include "m_pd.h"
+#include "gr_fopen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -25,7 +26,7 @@ struct WavData {
 };
 
 inline bool readWav(const std::string& path, WavData& out, std::string& error, size_t maxFrames = 1u << 20) {
-    FILE* f = sys_fopen(path.c_str(), "rb");
+    FILE* f = gramsci::fopenUtf8(path.c_str(), "rb");
     if (!f) { error = "cannot open " + path; return false; }
     std::vector<uint8_t> bytes;
     uint8_t chunk[65536];

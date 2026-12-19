@@ -16,6 +16,7 @@
  */
 
 #include "m_pd.h"
+#include "gr_fopen.h"
 #include "gr_dec_box.h"
 #include "gr_amb.h"
 #include "gr_amb_design.h"
@@ -630,7 +631,7 @@ void ambDecDsp(AmbDec* x, t_signal** sp) {
 std::string resolvePath(const State& st, const std::string& name) {
     char buf[MAXPDSTRING];
     canvas_makefilename(st.canvas, name.c_str(), buf, MAXPDSTRING);
-    if (FILE* f = sys_fopen(buf, "rb")) {
+    if (FILE* f = gramsci::fopenUtf8(buf, "rb")) {
         std::fclose(f);
         return buf;
     }
@@ -702,7 +703,7 @@ bool parseLayoutJson(const json& j, std::vector<amb::Speaker>& real, std::vector
 bool readFile(AmbDec* x, const std::string& name, bool layoutOnly) {
     State& st = x->st;
     const std::string path = resolvePath(st, name);
-    FILE* f = sys_fopen(path.c_str(), "rb");
+    FILE* f = gramsci::fopenUtf8(path.c_str(), "rb");
     if (!f) {
         pd_error(x, "%s: cannot open %s", kObj, name.c_str());
         return false;
@@ -835,7 +836,7 @@ void writeFile(AmbDec* x, const std::string& name) {
 
     char path[MAXPDSTRING];
     canvas_makefilename(st.canvas, name.c_str(), path, MAXPDSTRING);
-    FILE* f = sys_fopen(path, "wb");
+    FILE* f = gramsci::fopenUtf8(path, "wb");
     if (!f) {
         pd_error(x, "%s: cannot write %s", kObj, path);
         return;

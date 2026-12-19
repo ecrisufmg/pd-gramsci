@@ -74,6 +74,8 @@ mingw32-make                                       # PD_DLL defaults to C:/Progr
 mingw32-make PD_DLL="D:/Pd/bin/pd.dll"             # Pd installed elsewhere
 ```
 
+Windows output: the `*.m_amd64` externals, `webview_host.exe`, `gr_agent_host.exe` and `WebView2Loader.dll` (with the WebView2 SDK) and `gr_server_host.exe` (the helper of `gr.net.server`, which talks to Pd through a local socket because Windows has no `socketpair()`).
+
 The externals are statically linked against the compiler runtime, so they do not need MSYS2 DLLs. plugdata loads its own `Pd.dll` when an external asks for `pd.dll`, so the same files serve both programs.
 
 ### Linux

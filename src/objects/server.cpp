@@ -28,12 +28,19 @@
 #include <unordered_set>
 #include <vector>
 
+#include <sys/stat.h>
+#include <sys/types.h>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <shellapi.h>
+#include <random>
+#else
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <spawn.h>
 #include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #ifdef __linux__
@@ -42,6 +49,42 @@
 #endif
 
 extern "C" char** environ;
+#endif
+
+namespace {
+
+// the descriptor that talks to the helper: a descriptor (POSIX) or a SOCKET (Windows); -1 is "none"
+using sock_t = intptr_t;
+
+#ifdef _WIN32
+inline long sockSend(sock_t s, const char* d, size_t n) { return send(static_cast<SOCKET>(s), d, static_cast<int>(n), 0); }
+inline long sockRecv(sock_t s, char* d, size_t n) { return recv(static_cast<SOCKET>(s), d, static_cast<int>(n), 0); }
+inline bool sockWouldBlock() { return WSAGetLastError() == WSAEWOULDBLOCK; }
+inline bool sockInterrupted() { return WSAGetLastError() == WSAEINTR; }
+inline void sockClose(sock_t s) { closesocket(static_cast<SOCKET>(s)); }
+inline std::wstring widen(const std::string& s) {
+    if (s.empty()) return std::wstring();
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
+    std::wstring w(static_cast<size_t>(n > 0 ? n : 1), L'\0');
+    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, &w[0], n);
+    w.resize(n > 0 ? static_cast<size_t>(n) - 1 : 0);
+    return w;
+}
+#else
+inline long sockSend(sock_t s, const char* d, size_t n) {
+#ifdef MSG_NOSIGNAL
+    return send(static_cast<int>(s), d, n, MSG_NOSIGNAL);
+#else
+    return send(static_cast<int>(s), d, n, 0);
+#endif
+}
+inline long sockRecv(sock_t s, char* d, size_t n) { return read(static_cast<int>(s), d, n); }
+inline bool sockWouldBlock() { return errno == EAGAIN || errno == EWOULDBLOCK; }
+inline bool sockInterrupted() { return errno == EINTR; }
+inline void sockClose(sock_t s) { close(static_cast<int>(s)); }
+#endif
+
+}  // namespace
 
 namespace ui = gramsci::oscui;
 using nlohmann::json;
@@ -59,7 +102,9 @@ public:
     static constexpr int kMessagesPerTick = 500;
     static constexpr size_t kMaxSymbols = 65536, kMaxSymbolBytes = 4 * 1024 * 1024;
 
-#ifdef __linux__
+#ifdef _WIN32
+    static constexpr const char* kHostName = "gr_server_host.exe";
+#elif defined(__linux__)
     static constexpr const char* kHostName = "gr_server_host.l_amd64";
 #else
     static constexpr const char* kHostName = "gr_server_host";
@@ -75,8 +120,11 @@ public:
     bool lan_typed = false, token_typed = false;
 
     // the helper
-    pid_t pid = -1;
-    int to_fd = -1, from_fd = -1;
+    pid_t pid = -1;                          // Windows: 1 while the helper runs
+    sock_t to_fd = -1, from_fd = -1;         // Windows: the same socket
+#ifdef _WIN32
+    HANDLE process = nullptr;
+#endif
     std::string rx, tx;
     bool listening = false, restart_wanted = false, open_wanted = false;
     bool tx_reported = false, symbols_reported = false;
@@ -326,14 +374,10 @@ public:
     void flush() {
         size_t off = 0;
         while (to_fd >= 0 && off < tx.size()) {
-#ifdef MSG_NOSIGNAL
-            const ssize_t n = send(to_fd, tx.data() + off, tx.size() - off, MSG_NOSIGNAL);
-#else
-            const ssize_t n = send(to_fd, tx.data() + off, tx.size() - off, 0);
-#endif
+            const long n = sockSend(to_fd, tx.data() + off, tx.size() - off);
             if (n > 0) { off += static_cast<size_t>(n); continue; }
-            if (n < 0 && errno == EINTR) continue;
-            if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+            if (n < 0 && sockInterrupted()) continue;
+            if (n < 0 && sockWouldBlock()) break;
             off = tx.size();                        // the helper is gone (reported by the clock)
         }
         tx.erase(0, off);
@@ -342,6 +386,20 @@ public:
 
     // ------------------------------------------------------------------ starting and stopping
     static std::string externalDir() {
+#ifdef _WIN32
+        HMODULE self = nullptr;
+        char path[MAX_PATH * 4] = {0};
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCSTR>(&GrServer::onTick), &self) &&
+            GetModuleFileNameA(self, path, sizeof path) > 0) {
+            std::string p = path;
+            for (char& c : p)
+                if (c == '\\') c = '/';
+            const size_t slash = p.find_last_of('/');
+            if (slash != std::string::npos) return p.substr(0, slash);
+        }
+        return ".";
+#else
         Dl_info info{};
         if (dladdr(reinterpret_cast<const void*>(&GrServer::onTick), &info) && info.dli_fname) {
             const std::string path = info.dli_fname;
@@ -349,6 +407,7 @@ public:
             if (slash != std::string::npos) return path.substr(0, slash);
         }
         return ".";
+#endif
     }
 
     static bool isFolder(const std::string& path) {
@@ -361,9 +420,19 @@ public:
         if (root.empty()) return externalDir() + "/web";
         std::string f = root;
         if (f == "~" || f.rfind("~/", 0) == 0) {
-            if (const char* home = std::getenv("HOME")) f = std::string(home) + f.substr(1);
+#ifdef _WIN32
+            const char* home = std::getenv("USERPROFILE");
+#else
+            const char* home = std::getenv("HOME");
+#endif
+            if (home) f = std::string(home) + f.substr(1);
         }
         if (!f.empty() && f[0] == '/') return f;
+#ifdef _WIN32
+        if (f.size() > 1 && f[1] == ':') return f;
+        for (char& c : f)
+            if (c == '\\') c = '/';
+#endif
         std::string first;
         for (t_canvas* c = canvas(); c; c = c->gl_owner) {
             const std::string candidate = std::string(canvas_getdir(c)->s_name) + "/" + f;
@@ -381,6 +450,105 @@ public:
     }
 
     // false (and `why` set) if the helper cannot be started
+#ifdef _WIN32
+    // Windows has no socketpair() and no fork(): the helper connects back to a port of this computer that
+    // only it knows (a random key is the first line it sends), and that socket is both its input and output
+    bool startHost(std::string& why) {
+        static bool winsock = false;
+        if (!winsock) {
+            WSADATA w;
+            WSAStartup(MAKEWORD(2, 2), &w);
+            winsock = true;
+        }
+        const std::string bin = externalDir() + "/" + kHostName;
+        if (GetFileAttributesW(widen(bin).c_str()) == INVALID_FILE_ATTRIBUTES) {
+            why = std::string(kHostName) + " not found next to the external";
+            return false;
+        }
+        SOCKET lsn = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        int alen = sizeof a;
+        if (lsn == INVALID_SOCKET || bind(lsn, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || listen(lsn, 1) != 0 ||
+            getsockname(lsn, reinterpret_cast<sockaddr*>(&a), &alen) != 0) {
+            if (lsn != INVALID_SOCKET) closesocket(lsn);
+            why = "cannot create a socket";
+            return false;
+        }
+        std::random_device rd;
+        char key[40];
+        std::snprintf(key, sizeof key, "%08x%08x%08x%08x", rd(), rd(), rd(), rd());
+
+        auto quote = [](const std::string& v) { return "\"" + v + "\""; };
+        std::string cmd = quote(bin) + " --port " + std::to_string(port) + " --root " + quote(rootFolder());
+        if (lan) cmd += " --lan";
+        cmd += " --ctl " + std::to_string(ntohs(a.sin_port)) + " --key " + key;
+        const std::string secret = !token.empty() ? token : lan ? generated_token : std::string();
+        // the token goes in the environment (the command line is visible to other users)
+        std::wstring env;
+        if (wchar_t* block = GetEnvironmentStringsW()) {
+            for (const wchar_t* e = block; *e; e += wcslen(e) + 1)
+                if (_wcsnicmp(e, L"GR_SERVER_TOKEN=", 16) != 0) env.append(e, wcslen(e) + 1);
+            FreeEnvironmentStringsW(block);
+        }
+        if (!secret.empty()) {
+            const std::wstring t = L"GR_SERVER_TOKEN=" + widen(secret);
+            env.append(t.c_str(), t.size() + 1);
+        }
+        env.push_back(L'\0');
+        std::wstring wcmd = widen(cmd);
+        STARTUPINFOW si{};
+        si.cb = sizeof si;
+        PROCESS_INFORMATION pi{};
+        if (!CreateProcessW(nullptr, &wcmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+                            &env[0], nullptr, &si, &pi)) {
+            closesocket(lsn);
+            why = "cannot start the server process";
+            return false;
+        }
+        CloseHandle(pi.hThread);
+        SOCKET conn = INVALID_SOCKET;
+        fd_set set;
+        FD_ZERO(&set);
+        FD_SET(lsn, &set);
+        timeval wait{5, 0};
+        if (select(0, &set, nullptr, nullptr, &wait) > 0) conn = accept(lsn, nullptr, nullptr);
+        closesocket(lsn);
+        bool ok = false;
+        if (conn != INVALID_SOCKET) {                // the key comes first, then the helper's own lines
+            char got[33] = {0};
+            size_t n = 0;
+            DWORD t = 3000;
+            setsockopt(conn, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&t), sizeof t);
+            while (n < 32) {
+                const int r = recv(conn, got + n, static_cast<int>(32 - n), 0);
+                if (r <= 0) break;
+                n += static_cast<size_t>(r);
+            }
+            ok = n == 32 && std::memcmp(got, key, 32) == 0;
+        }
+        if (!ok) {
+            if (conn != INVALID_SOCKET) closesocket(conn);
+            TerminateProcess(pi.hProcess, 1);
+            CloseHandle(pi.hProcess);
+            why = "the server process did not answer";
+            return false;
+        }
+        const int size = 256 * 1024;
+        setsockopt(conn, SOL_SOCKET, SO_SNDBUF, reinterpret_cast<const char*>(&size), sizeof size);
+        setsockopt(conn, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&size), sizeof size);
+        DWORD none = 0;
+        setsockopt(conn, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&none), sizeof none);
+        u_long nonblocking = 1;
+        ioctlsocket(conn, FIONBIO, &nonblocking);
+        process = pi.hProcess;
+        pid = 1;
+        to_fd = from_fd = static_cast<sock_t>(conn);
+        ++generation;
+        return true;
+    }
+#else
     bool startHost(std::string& why) {
         const std::string bin = externalDir() + "/" + kHostName;
         if (access(bin.c_str(), X_OK) != 0) {
@@ -463,10 +631,24 @@ public:
         ++generation;
         return true;
     }
+#endif
 
     // closing its input makes the helper quit; it gets a short moment before being killed
     void stopHost() {
-        if (to_fd >= 0) close(to_fd);
+#ifdef _WIN32
+        if (to_fd >= 0) sockClose(to_fd);
+        to_fd = from_fd = -1;
+        if (process) {
+            if (WaitForSingleObject(process, 50) != WAIT_OBJECT_0) {
+                TerminateProcess(process, 1);
+                WaitForSingleObject(process, 1000);
+            }
+            CloseHandle(process);
+            process = nullptr;
+        }
+        pid = -1;
+#else
+        if (to_fd >= 0) sockClose(to_fd);
         to_fd = -1;
         if (pid > 0) {
             int status = 0;
@@ -482,8 +664,9 @@ public:
             }
             pid = -1;
         }
-        if (from_fd >= 0) close(from_fd);
+        if (from_fd >= 0) sockClose(from_fd);
         from_fd = -1;
+#endif
         rx.clear();
         tx.clear();
         listening = false;
@@ -592,14 +775,14 @@ public:
         size_t got = 0;
         char buf[16384];
         while (rx.size() < kRxBudget && got < kRxBudget) {
-            const ssize_t n = read(from_fd, buf, sizeof buf);
+            const long n = sockRecv(from_fd, buf, sizeof buf);
             if (n > 0) {
                 rx.append(buf, static_cast<size_t>(n));
                 got += static_cast<size_t>(n);
                 continue;
             }
-            if (n < 0 && errno == EINTR) continue;
-            if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) open = false;
+            if (n < 0 && sockInterrupted()) continue;
+            if (n == 0 || !sockWouldBlock()) open = false;
             break;
         }
         size_t start = 0;
@@ -612,7 +795,7 @@ public:
         rx.erase(0, start);
         // a line longer than the read budget: keep reading it on the next ticks
         while (open && rx.size() >= kRxBudget && rx.size() < kMaxRx && rx.find('\n') == std::string::npos) {
-            const ssize_t n = read(from_fd, buf, sizeof buf);
+            const long n = sockRecv(from_fd, buf, sizeof buf);
             if (n == 0) open = false;
             if (n <= 0) break;
             rx.append(buf, static_cast<size_t>(n));
@@ -684,6 +867,11 @@ public:
     // no shell: the address is one argument of the program that opens it
     void launchBrowser(const std::string& address) {
         if (address.rfind("http://", 0) != 0) return;
+#ifdef _WIN32
+        if (reinterpret_cast<intptr_t>(ShellExecuteW(nullptr, L"open", widen(address).c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+            pd_error(&hdr.pd, "[%s] cannot open the browser", kObj);
+        return;
+#else
 #ifdef __APPLE__
         const char* program = "open";
 #else
@@ -699,6 +887,7 @@ public:
             int status = 0;
             waitpid(child, &status, 0);
         }).detach();
+#endif
     }
 
     // ------------------------------------------------------------------ mouse
