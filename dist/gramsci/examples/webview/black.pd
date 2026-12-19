@@ -1,0 +1,16 @@
+#N canvas 120 100 660 440 12;
+#X text 24 20 gr.webview: pure black screen (embedded or fullscreen popout);
+#X msg 24 54 popout 1;
+#X msg 104 54 popout 0;
+#X msg 184 54 fullscreen 1;
+#X msg 284 54 fullscreen 0;
+#X msg 384 54 popout_btn 0;
+#X msg 484 54 popout_btn 1;
+#X obj 24 96 gr.webview examples/webview/black.html @width 480 @height 270 @popout_btn 0 @sync_popout 1;
+#X text 24 384 Tip: click [popout 1( then [fullscreen 1( for a pure black fullscreen window (Esc or [fullscreen 0( to exit).;
+#X connect 1 0 7 0;
+#X connect 2 0 7 0;
+#X connect 3 0 7 0;
+#X connect 4 0 7 0;
+#X connect 5 0 7 0;
+#X connect 6 0 7 0;

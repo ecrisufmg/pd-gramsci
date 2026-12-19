@@ -1,0 +1,17 @@
+# LF line endings on every system, Windows included (takes precedence over core.autocrlf)
+* text=auto eol=lf
+
+# nunca converter
+*.so     binary
+*.dll    binary
+*.dylib  binary
+*.exe    binary
+*.mp4    binary
+*.mov    binary
+*.gif    binary
+*.png    binary
+*.jpg    binary
+*.wav    binary
+*.aiff   binary
+*.ttf    binary
+*.otf    binary

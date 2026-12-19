@@ -1,0 +1,12 @@
+#N canvas 200 120 560 280 12;
+#X obj 30 20 inlet;
+#X obj 30 70 gr.m #@key #@mode #@scale \$1;
+#X obj 30 120 outlet;
+#X obj 290 70 gr.m \; #\$0-#@key-rx #@mode \$1;
+#X obj 290 120 r \$0-1-rx;
+#X obj 290 160 print NAMED_REMOTE;
+#X text 30 190 #@key \, #@mode \, #@scale read @key \, @mode \, @scale from the abstraction's arguments \; \$1 reads the incoming message., f 68;
+#X connect 0 0 1 0;
+#X connect 0 0 3 0;
+#X connect 1 0 2 0;
+#X connect 4 0 5 0;

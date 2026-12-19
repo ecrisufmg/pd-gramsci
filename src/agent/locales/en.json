@@ -1,0 +1,182 @@
+{
+ "name": "English",
+ "safety": {
+  "title": "Before you use gr.agent",
+  "intro": "gr.agent asks an artificial intelligence (AI) to write or explain patches. It helps a lot, but it can be wrong while sounding sure. You decide.",
+  "points": [
+   [
+    "Protect your ears",
+    "Turn the volume down before you switch audio on in a new patch."
+   ],
+   [
+    "Save first, then read",
+    "A created patch starts working as soon as it appears. Save your work and look at what was made."
+   ],
+   [
+    "Know what leaves your computer",
+    "With a cloud AI, your request, the parts of the patch involved and any image you attach are sent to a company. Do not include passwords, personal data or confidential material. The badge at the top says where requests go."
+   ],
+   [
+    "Look at an image before you send it",
+    "An image goes with everything it shows: names, faces, messages, other windows. Do not attach what you may not share. gr.agent deletes its own copy after use, but the AI tool or the service may keep one."
+   ],
+   [
+    "Be careful with other people's patches",
+    "Text inside them may try to give orders to the AI (prompt injection)."
+   ],
+   [
+    "Allow risky boxes only if you understand them",
+    "gr.agent does not create patches that can run programs, change files or use the network without your permission (the gear chooses how). Its list of risky objects cannot catch everything."
+   ],
+   [
+    "Check the explanations",
+    "An explanation can be wrong. No warning does not mean the patch is correct."
+   ],
+   [
+    "Costs and rules",
+    "The quotas, prices and terms of your account apply, and so do the rules of your school or workplace. Say that you used AI when asked to."
+   ]
+  ],
+  "moreTitle": "Learn more",
+  "more": [
+   [
+    "CERT.br: Artificial Intelligence booklet (in Portuguese)",
+    "https://cartilha.cert.br/fasciculos/ia/fasciculo-ia.pdf"
+   ],
+   [
+    "OWASP: prompt injection",
+    "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
+   ],
+   [
+    "OWASP: risks of applications with AI agents",
+    "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/"
+   ]
+  ],
+  "held": "Your request is waiting:",
+  "acceptSend": "I understand, send it",
+  "accept": "I understand",
+  "close": "Close",
+  "version": 3
+ },
+ "bench": {
+  "mutedTitle": "Sound starts muted",
+  "muted": "Click the speaker button of gr.dac~ to hear it, and raise the level with care. Do not also send the outlets of this subpatch to a dac~: the sound would be doubled.",
+  "mutedVanilla": "Switch on the toggle above dac~ to hear it. Do not also send the outlets of this subpatch to a dac~: the sound would be doubled.",
+  "source": "A test source feeds the signal inputs: switch it off to use your own sound.",
+  "sourceLabel": "test source",
+  "soundLabel": "sound",
+  "blocked": "BLOCKED"
+ },
+ "ui": {
+  "workbench": "Workbench",
+  "libraries": "Libraries",
+  "vanillaOnly": "vanilla only",
+  "notInstalled": "not installed",
+  "newConversation": "New conversation",
+  "pin": "Keep above other windows",
+  "safety": "Safety notice",
+  "ai": "AI",
+  "model": "default model",
+  "create": "What to create",
+  "prompt": "Prompt",
+  "placeholder": "Describe the patch you want, or type / for commands",
+  "send": "Send (Enter)",
+  "stop": "Stop (Esc)",
+  "hint": "Enter sends, Shift+Enter makes a new line. Paste or drop an image to attach it.",
+  "open": "Open",
+  "notNow": "Not now",
+  "openQuestion": "Open {name} in Pure Data?",
+  "you": "You",
+  "assistant": "AI",
+  "error": "Error",
+  "empty": "Describe what you want and it is created in {patch}. Type /help for the commands.",
+  "lost": "Connection lost. Open the window again from Pure Data.",
+  "explain": "Explain this patch",
+  "images": "Attached images",
+  "imageRemove": "Remove image",
+  "imageNext": "Sent with your next request: it leaves this computer.",
+  "imageNextLocal": "Sent with your next request.",
+  "imageBlocked": "{ai} cannot receive images here: choose another AI or remove the image.",
+  "imageTooMany": "At most {n} images go with a request.",
+  "imageBad": "This file could not be attached: only PNG, JPEG, GIF and WebP images.",
+  "imagePreparing": "Preparing the image...",
+  "imageNeedsText": "Write what to do with the image, then press Enter.",
+  "settings": "Settings",
+  "cancel": "Cancel",
+  "save": "Save",
+  "writingBoxes": "writing the patch: {n} boxes",
+  "heldDisarmed": "Created with these boxes blocked. It may work only in part until you activate them.",
+  "heldAsk": "Not created yet: this patch needs your permission.",
+  "activate": "Activate",
+  "createAnyway": "Create anyway",
+  "keepBlocked": "Keep blocked",
+  "discard": "Discard",
+  "kind_read": "reads files or folders",
+  "kind_write": "changes or records files",
+  "kind_network": "uses the network",
+  "kind_pd": "sends messages to Pure Data",
+  "kind_programs": "runs programs or scripts",
+  "mode_ask": "Ask me first",
+  "mode_ask_text": "Nothing is created until you click \"Create anyway\".",
+  "mode_disarm": "Create, with risky boxes blocked",
+  "mode_disarm_text": "It appears at once; those boxes stay off until you click \"Activate\".",
+  "mode_allow": "Create everything without asking",
+  "mode_allow_text": "Not recommended: a patch can run programs or erase files as soon as it appears.",
+  "securityTitle": "Safety: patches that need permission",
+  "permittedTitle": "Never ask for boxes that:",
+  "confirmAllow": "I understand the risk",
+  "defaults": "Defaults for every patch",
+  "defaultAI": "Default AI",
+  "defaultModel": "Default model",
+  "testSource": "Test source",
+  "sourceAuto": "chosen by the AI",
+  "sourceNone": "none",
+  "guide": "Guide notes",
+  "on": "on",
+  "off": "off",
+  "language": "Language",
+  "replyLanguage": "Replies and guide",
+  "windowLanguage": "Window and notices",
+  "systemLanguage": "system",
+  "prefsNote": "Saved in {folder}: config.json and security.json. An object with its own @ settings keeps them.",
+  "warning": "Permission",
+  "librariesNote": "Pure Data Vanilla is always available.",
+  "vanillaOnly": "Pure Data Vanilla only",
+  "librariesOthers": "Other libraries cannot be chosen yet: gr.agent has no index of their objects.",
+  "createShort": "Create",
+  "aiShort": "AI",
+  "workbenchShort": "controls, test sound and notes",
+  "librariesMissing": "Not installed: {list}.",
+  "workbenchAsk": "What is the workbench?",
+  "workbenchHint": "Controls, test sound, muted output and notes around what is created",
+  "workbenchIntro": "With the workbench on, you do not get a bare object: gr.agent makes a subpatch around it, ready to be tried, with:",
+  "workbenchPartObject": "the object itself, in [pd core] or as an abstraction",
+  "workbenchPartControls": "graphical controls for its parameters",
+  "workbenchPartSource": "a test sound, when it has audio inputs",
+  "workbenchPartOutput": "a gr.dac~ that starts muted",
+  "workbenchPartGuide": "short notes on how to use it",
+  "workbenchEnd": "Open it to play. Its inlets and outlets let you use it in your patch. Off: only the object is created.",
+  "autoLanguage": "the one you write in",
+  "sourcePulse": "short notes",
+  "sourceNoise": "noise",
+  "sourceTone": "steady tone",
+  "sourceMic": "microphone"
+ },
+ "where": {
+  "local": "local: stays on this computer",
+  "network": "local network",
+  "cloud": "cloud: your text and images leave this computer",
+  "unknown": "destination unknown"
+ },
+ "explain": {
+  "request": "Explain this patch and point out its errors.",
+  "brokenTitle": "Not created",
+  "broken": "Pure Data could not create [{box}]. Check the spelling, or install the library that provides it.",
+  "button": "Apply fix",
+  "fix": "Fix:",
+  "retype": "change [{a}] to [{b}]",
+  "connect": "connect [{a}] outlet {o} to [{b}] inlet {i}",
+  "disconnect": "disconnect [{a}] outlet {o} from [{b}] inlet {i}",
+  "add": "add [{b}]"
+ }
+}

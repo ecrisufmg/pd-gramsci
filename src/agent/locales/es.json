@@ -1,0 +1,182 @@
+{
+ "name": "Español",
+ "safety": {
+  "title": "Antes de usar gr.agent",
+  "intro": "gr.agent pide a una inteligencia artificial (IA) que escriba o explique patches. Ayuda mucho, pero puede equivocarse aunque suene segura. Decides tú.",
+  "points": [
+   [
+    "Protege tus oídos",
+    "Baja el volumen antes de activar el audio en un patch nuevo."
+   ],
+   [
+    "Guarda primero y lee después",
+    "El patch creado empieza a funcionar en cuanto aparece. Guarda tu trabajo y revisa lo que se hizo."
+   ],
+   [
+    "Sabe qué sale de tu ordenador",
+    "Con una IA en la nube, tu petición, las partes implicadas del patch y las imágenes que adjuntes se envían a una empresa. No incluyas contraseñas, datos personales ni material confidencial. La etiqueta superior indica adónde van las peticiones."
+   ],
+   [
+    "Mira la imagen antes de enviarla",
+    "La imagen lleva todo lo que muestra: nombres, caras, mensajes, otras ventanas. No adjuntes lo que no puedas compartir. gr.agent borra su copia después de usarla, pero la herramienta de IA o el servicio pueden guardar una."
+   ],
+   [
+    "Cuidado con patches ajenos",
+    "El texto que contienen puede intentar dar órdenes a la IA (inyección de prompt)."
+   ],
+   [
+    "Permite lo arriesgado solo si lo entiendes",
+    "gr.agent no crea sin tu permiso patches que ejecutan programas, modifican archivos o usan la red (el engranaje elige cómo). La lista de objetos arriesgados no lo detecta todo."
+   ],
+   [
+    "Comprueba las explicaciones",
+    "Una explicación puede ser errónea. Que no haya avisos no significa que el patch sea correcto."
+   ],
+   [
+    "Costes y normas",
+    "Se aplican las cuotas, los precios y las condiciones de tu cuenta, y las normas de tu escuela o trabajo. Declara el uso de IA cuando se exija."
+   ]
+  ],
+  "moreTitle": "Más información",
+  "more": [
+   [
+    "CERT.br: folleto sobre inteligencia artificial (en portugués)",
+    "https://cartilha.cert.br/fasciculos/ia/fasciculo-ia.pdf"
+   ],
+   [
+    "OWASP: inyección de prompt (en inglés)",
+    "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
+   ],
+   [
+    "OWASP: riesgos de aplicaciones con agentes de IA (en inglés)",
+    "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/"
+   ]
+  ],
+  "held": "Su pedido está esperando:",
+  "acceptSend": "Entendido, enviar el pedido",
+  "accept": "Entendido",
+  "close": "Cerrar",
+  "version": 3
+ },
+ "bench": {
+  "mutedTitle": "El sonido empieza silenciado",
+  "muted": "Haga clic en el altavoz de gr.dac~ para oírlo y suba el nivel con cuidado. No conecte además las salidas de este subpatch a un dac~: el sonido se duplicaría.",
+  "mutedVanilla": "Active el toggle sobre dac~ para oírlo. No conecte además las salidas de este subpatch a un dac~: el sonido se duplicaría.",
+  "source": "Una fuente de prueba alimenta las entradas de señal: apáguela para usar su sonido.",
+  "sourceLabel": "fuente de prueba",
+  "soundLabel": "sonido",
+  "blocked": "BLOQUEADO"
+ },
+ "ui": {
+  "workbench": "Banco de trabajo",
+  "libraries": "Bibliotecas",
+  "vanillaOnly": "solo vanilla",
+  "notInstalled": "no instalado",
+  "newConversation": "Nueva conversación",
+  "pin": "Mantener sobre las demás ventanas",
+  "safety": "Aviso de seguridad",
+  "ai": "IA",
+  "model": "modelo predeterminado",
+  "create": "Qué crear",
+  "prompt": "Petición",
+  "placeholder": "Describe el patch que quieres, o escribe / para ver los comandos",
+  "send": "Enviar (Enter)",
+  "stop": "Detener (Esc)",
+  "hint": "Enter envía; Shift+Enter salta de línea. Pega o arrastra una imagen para adjuntarla.",
+  "open": "Abrir",
+  "notNow": "Ahora no",
+  "openQuestion": "¿Abrir {name} en Pure Data?",
+  "you": "Tú",
+  "assistant": "IA",
+  "error": "Error",
+  "empty": "Describe lo que quieres y se creará en {patch}. Escribe /help para ver los comandos.",
+  "lost": "Conexión perdida. Abre la ventana de nuevo desde Pure Data.",
+  "explain": "Explicar este patch",
+  "images": "Imágenes adjuntas",
+  "imageRemove": "Quitar imagen",
+  "imageNext": "Se envía con el próximo pedido: sale de este equipo.",
+  "imageNextLocal": "Se envía con el próximo pedido.",
+  "imageBlocked": "{ai} no puede recibir imágenes aquí: elige otra IA o quita la imagen.",
+  "imageTooMany": "Como máximo {n} imágenes por pedido.",
+  "imageBad": "No se pudo adjuntar este archivo: solo imágenes PNG, JPEG, GIF y WebP.",
+  "imagePreparing": "Preparando la imagen...",
+  "imageNeedsText": "Escribe qué hacer con la imagen y pulsa Enter.",
+  "settings": "Ajustes",
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "writingBoxes": "escribiendo el patch: {n} cajas",
+  "heldDisarmed": "Creado con estas cajas bloqueadas. Puede funcionar solo en parte hasta que las actives.",
+  "heldAsk": "Aún no se ha creado: este patch necesita tu permiso.",
+  "activate": "Activar",
+  "createAnyway": "Crear de todos modos",
+  "keepBlocked": "Mantener bloqueadas",
+  "discard": "Descartar",
+  "kind_read": "lee archivos o carpetas",
+  "kind_write": "modifica o graba archivos",
+  "kind_network": "usa la red",
+  "kind_pd": "envía mensajes a Pure Data",
+  "kind_programs": "ejecuta programas o scripts",
+  "mode_ask": "Preguntar antes",
+  "mode_ask_text": "No se crea nada hasta que pulses \"Crear de todos modos\".",
+  "mode_disarm": "Crear, con lo arriesgado bloqueado",
+  "mode_disarm_text": "El patch aparece enseguida; esas cajas quedan apagadas hasta que pulses \"Activar\".",
+  "mode_allow": "Crear todo sin preguntar",
+  "mode_allow_text": "No recomendado: un patch puede ejecutar programas o borrar archivos en cuanto aparece.",
+  "securityTitle": "Seguridad: patches que piden permiso",
+  "permittedTitle": "No preguntar por cajas que:",
+  "confirmAllow": "Entiendo el riesgo",
+  "defaults": "Valores para todos los patches",
+  "defaultAI": "IA por defecto",
+  "defaultModel": "Modelo por defecto",
+  "testSource": "Fuente de prueba",
+  "sourceAuto": "elegida por la IA",
+  "sourceNone": "ninguna",
+  "guide": "Notas de la guía",
+  "on": "activado",
+  "off": "desactivado",
+  "language": "Idioma",
+  "replyLanguage": "Respuestas y guía",
+  "windowLanguage": "Ventana y avisos",
+  "systemLanguage": "del sistema",
+  "prefsNote": "Guardado en {folder}: config.json y security.json. Un objeto con ajustes @ propios los conserva.",
+  "warning": "Permiso",
+  "librariesNote": "Pure Data Vanilla está siempre disponible.",
+  "vanillaOnly": "Solo Pure Data Vanilla",
+  "librariesOthers": "Aún no se pueden elegir otras bibliotecas: gr.agent no tiene un índice de sus objetos.",
+  "createShort": "Crear",
+  "aiShort": "IA",
+  "workbenchShort": "controles, sonido de prueba y notas",
+  "librariesMissing": "No instaladas: {list}.",
+  "workbenchAsk": "¿Qué es el banco de trabajo?",
+  "workbenchHint": "Controles, sonido de prueba, salida silenciada y notas alrededor de lo creado",
+  "workbenchIntro": "Con el banco de trabajo (workbench) activado no recibes solo el objeto: gr.agent crea un subpatch a su alrededor, listo para probar, con:",
+  "workbenchPartObject": "el propio objeto, en [pd core] o como abstracción",
+  "workbenchPartControls": "controles gráficos para sus parámetros",
+  "workbenchPartSource": "un sonido de prueba, cuando tiene entradas de audio",
+  "workbenchPartOutput": "un gr.dac~ que empieza silenciado",
+  "workbenchPartGuide": "notas breves sobre su uso",
+  "workbenchEnd": "Ábrelo para probar. Sus entradas y salidas permiten usarlo en tu patch. Desactivado: solo se crea el objeto.",
+  "autoLanguage": "el mismo en que escribes",
+  "sourcePulse": "notas cortas",
+  "sourceNoise": "ruido",
+  "sourceTone": "tono continuo",
+  "sourceMic": "micrófono"
+ },
+ "where": {
+  "local": "local: se queda en este ordenador",
+  "network": "red local",
+  "cloud": "nube: tus textos e imágenes salen del ordenador",
+  "unknown": "destino desconocido"
+ },
+ "explain": {
+  "request": "Explica este patch y señala sus errores.",
+  "brokenTitle": "No se creó",
+  "broken": "Pure Data no pudo crear [{box}]. Revisa la escritura o instala la biblioteca que lo ofrece.",
+  "button": "Corregir",
+  "fix": "Corrección:",
+  "retype": "cambiar [{a}] por [{b}]",
+  "connect": "conectar la salida {o} de [{a}] a la entrada {i} de [{b}]",
+  "disconnect": "desconectar la salida {o} de [{a}] de la entrada {i} de [{b}]",
+  "add": "añadir [{b}]"
+ }
+}

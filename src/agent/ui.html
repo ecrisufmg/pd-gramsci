@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'">
+<title>gr.agent</title>
+<style>
+  /* the roles of the gramsci themes (gr_theme.h); a themed object replaces them */
+  :root { color-scheme: dark;
+    --surface:#2d2f32; --well:#404347; --raised:#525458; --border:#5e6267; --text:#efefef; --dim:#b0b3b8;
+    --accent:#d93636; --on-accent:#fafafc; --bar:#232528; --bar-text:#ffffff; --brand:#f2425a; --error:#ff8a91; }
+  :root.light { color-scheme: light; --bar:#e9ebee; --bar-text:#1d1f22; --error:#b3202c; }
+  :root.light header .gr { color: var(--brand); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: var(--surface); color: var(--text);
+         font: 0.8125rem/1.45 system-ui, sans-serif; }
+
+  /* controls: flat boxes, 4 px corners, one-pixel outline (as gr.button, gr.tab and gr.ddmenu) */
+  button, select, input, textarea { font: inherit; color: var(--text); border: 1px solid var(--border);
+         border-radius: 4px; }
+  button { height: 28px; padding: 0 12px; background: var(--raised); cursor: pointer; display: inline-flex;
+         align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:active:not(:disabled) { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.1); }
+  button.icon { width: 28px; padding: 0; }
+  #workbenchAbout { width: 20px; height: 20px; border-radius: 50%; background: none; color: var(--dim); font-size: 0.75rem; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+        stroke-linejoin: round; flex: none; }
+
+  header { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 12px; background: var(--bar);
+           color: var(--bar-text); }
+  header h1 { font-size: 1.15rem; margin: 0; letter-spacing: -0.01em; }
+  /* the name of an object: "gr." in red, the rest in the color of the text */
+  .gr { color: var(--brand); font-weight: 700; }
+  header .gr { color: #f2425a; }   /* the red of the logo, lighter on the dark bar */
+  #patch { flex: 1; min-width: 4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.7; }
+  header button { background: transparent; color: var(--bar-text); border-color: transparent; }
+  header button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+  #settings { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
+              border-bottom: 1px solid var(--border); }
+  .line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: 28px; }
+  .caption { color: var(--dim); font-size: 0.75rem; min-width: 5.5em; }
+  .menu { position: relative; display: inline-flex; align-items: center; }
+  .menu select { appearance: none; -webkit-appearance: none; height: 28px; padding: 0 28px 0 10px;
+                 background: var(--raised); cursor: pointer; }
+  .menu svg { position: absolute; right: 8px; pointer-events: none; }
+  input#model { flex: 1; min-width: 8em; height: 28px; padding: 0 8px; background: var(--well); }
+  /* exclusive choices: a circle and a word each */
+  .segmented { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; }
+  .segmented button, .segmented button:active:not(:disabled) { height: 26px; padding: 0; background: none; border: 0;
+        color: var(--text); }
+  .segmented button::before { content: ""; box-sizing: border-box; width: 16px; height: 16px; flex: none; border-radius: 50%;
+        border: 1px solid var(--dim); background: var(--well); }
+  .segmented button[aria-checked="true"]::before { border: 4px solid var(--accent); background: var(--on-accent); }
+  .segmented button:hover::before { border-color: var(--accent); }
+  /* check boxes (as gr.switch and gr.button: flat, 4 px corners, accent when on) */
+  input[type=checkbox], input[type=radio] { appearance: none; -webkit-appearance: none; width: 16px; height: 16px; margin: 0;
+        flex: none; border: 1px solid var(--border); border-radius: 4px; background: var(--well); cursor: pointer;
+        display: inline-grid; place-content: center; }
+  input[type=radio] { border-radius: 50%; }
+  input[type=checkbox]:checked, input[type=radio]:checked { background: var(--accent); border-color: var(--accent); }
+  input[type=checkbox]:checked::before { content: ""; width: 4px; height: 8px; border: solid var(--on-accent);
+        border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+  input[type=radio]:checked::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--on-accent); }
+  input:disabled { opacity: 0.5; cursor: default; }
+  .check { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; cursor: pointer; }
+  .checks { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+  /* libraries: a button that opens a menu of check boxes */
+  #libs { position: relative; display: inline-flex; }
+  #libsButton { min-width: 11em; justify-content: space-between; }
+  #libsMenu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; min-width: 17em; padding: 8px 12px;
+        display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--border);
+        border-radius: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / 45%); }
+  #libsMenu p { margin: 4px 0 0; color: var(--dim); font-size: 0.6875rem; max-width: 22em; }
+  #workbenchBox { display: inline-flex; gap: 4px; align-items: center; }
+  .explain { margin: 0; padding: 8px 10px; background: var(--well); border: 1px solid var(--border); border-radius: 4px;
+        font-size: 0.75rem; user-select: text; }
+  .explain p { margin: 0; }
+  .explain ul { margin: 4px 0; padding-left: 18px; }
+
+  #log { flex: 1; overflow-y: auto; padding: 12px; margin: 0; background: var(--well); user-select: text; }
+  .msg { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg h2 { margin: 0 0 2px; font-size: 0.6875rem; color: var(--dim); font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.04em; }
+  /* terminal style: the question is a prompt line, the reply follows it */
+  .user { font-family: ui-monospace, Menlo, monospace; font-size: 0.8125rem; color: var(--accent); font-weight: 600;
+          padding: 2px 0 2px 13px; position: relative; margin-bottom: 6px; }
+  .user::before { content: '\203a'; position: absolute; left: 2px; }
+  .msg + .user { margin-top: 16px; }
+  .assistant { padding: 2px 0 2px 13px; }
+  .system, .command { color: var(--dim); font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem;
+                      padding-left: 13px; }
+  .error { border: 1px solid var(--error); border-radius: 4px; padding: 6px 10px; color: var(--error); }
+
+  #offer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px;
+           border-top: 1px solid var(--border); }
+  #offerText { flex: 1; font-weight: 600; }
+  #status { display: flex; align-items: center; gap: 6px; padding: 3px 12px; min-height: 1.9em; color: var(--dim);
+            font-size: 0.75rem; border-top: 1px solid var(--border); }
+  .spinner { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent);
+             border-radius: 50%; flex: none; animation: spin 0.85s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+  footer { padding: 0 12px 8px; position: relative; }
+  .row { display: flex; gap: 8px; align-items: stretch; }
+  textarea { flex: 1; resize: vertical; min-height: 58px; max-height: 40vh; padding: 6px 8px;
+             background: var(--well); }
+  .actions { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+  #hint { font-size: 0.6875rem; color: var(--dim); margin: 4px 0 0; }
+  /* attached images, above the prompt */
+  #attachments { margin: 0 0 6px; }
+  #thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  #thumbs li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 104px;
+        padding: 4px; background: var(--raised); border: 1px solid var(--border); border-radius: 4px; }
+  #thumbs img { width: 94px; height: 60px; object-fit: contain; background: var(--well); }
+  #thumbs .preparing { width: 94px; height: 60px; display: flex; align-items: center; justify-content: center; }
+  #thumbs span { font-size: 0.625rem; color: var(--dim); max-width: 100%; overflow: hidden; white-space: nowrap;
+        text-overflow: ellipsis; }
+  #thumbs button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; padding: 0; border-radius: 50%; }
+  #thumbs button svg { width: 12px; height: 12px; }
+  #attachNote { font-size: 0.6875rem; color: var(--dim); margin: 4px 0 0; }
+  #attachNote.error { border: 0; padding: 0; color: var(--error); }
+  body.dropping { outline: 3px dashed var(--accent); outline-offset: -6px; }
+  #commands { position: absolute; left: 12px; right: 12px; bottom: 100%; max-height: 40vh; overflow-y: auto; margin: 0;
+         padding: 3px; list-style: none; background: var(--surface); border: 1px solid var(--border);
+         border-radius: 4px; box-shadow: 0 4px 14px rgb(0 0 0 / 25%); }
+  #commands li { display: flex; gap: 10px; padding: 4px 8px; border-radius: 3px; cursor: pointer; }
+  #commands li[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+  #commands code { white-space: nowrap; }
+  #where { font-size: 0.6875rem; padding: 2px 8px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap;
+           overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+  #where::before { content: "\25CF\00A0"; }
+  #where.local::before { content: "\2302\00A0"; }
+  #safety { position: fixed; inset: 0; z-index: 10; display: flex; background: rgb(0 0 0 / 55%); padding: 12px; }
+  #safety > div { margin: auto; display: flex; flex-direction: column; max-height: 100%; max-width: 34rem;
+                  background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+  #safetyBody { overflow-y: auto; padding: 14px 18px; user-select: text; }
+  #safety h2 { margin: 0 0 8px; font-size: 1.05rem; }
+  #safety h3 { margin: 12px 0 4px; font-size: 0.8125rem; }
+  #safety li { margin-bottom: 7px; }
+  #safety ul { margin: 8px 0; padding-left: 18px; }
+  #safety a { color: var(--accent); }
+  #safety .foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px;
+                  border-top: 1px solid var(--border); }
+  #safetyHeld { padding: 10px 18px; border-top: 1px solid var(--border); }
+  #safetyHeld p { margin: 0 0 6px; }
+  #safetyHeld blockquote { margin: 0; padding: 6px 10px; max-height: 5.5em; overflow: auto; white-space: pre-wrap;
+                           overflow-wrap: anywhere; background: var(--well); border-radius: 4px; user-select: text; }
+  .warning { border: 1px solid var(--accent); border-left-width: 3px; border-radius: 4px; padding: 6px 10px; }
+  /* the answer while it is written, under the request */
+  .live { padding: 4px 0 4px 10px; border-left: 3px solid var(--agent, var(--accent)); }
+  .live h2 { display: flex; align-items: baseline; gap: 6px; text-transform: none; letter-spacing: 0; font-size: 0.75rem; }
+  .live .glyph { color: var(--agent, var(--accent)); display: inline-block; min-width: 1.2em; font-size: 0.9rem;
+                 animation: pulse 1.2s ease-in-out infinite; }
+  .live .meter { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .live ol { margin: 2px 0; padding: 0; list-style: none; color: var(--dim); font-family: ui-monospace, Menlo, monospace;
+             font-size: 0.75rem; }
+  .live li::before { content: "\2713\00A0"; }
+  .live li:last-child { color: var(--text); }
+  .live li:last-child::before { content: "\2192\00A0"; color: var(--agent, var(--accent)); }
+  .live .thinking { color: var(--dim); font-style: italic; margin: 4px 0; max-height: 4.5em; overflow: hidden; }
+  .live .text { margin: 4px 0 0; }
+  .live .boxes { color: var(--dim); font-size: 0.75rem; margin: 4px 0 0; }
+  @keyframes pulse { 50% { opacity: 0.35; transform: scale(0.85); } }
+  @media (prefers-reduced-motion: reduce) { .live .glyph { animation: none; } }
+  /* a patch that waits for permission */
+  #held { padding: 8px 12px; border-top: 2px solid var(--accent); }
+  #held p { margin: 0 0 4px; font-weight: 600; }
+  #held ul { margin: 0 0 8px; padding-left: 18px; max-height: 6em; overflow: auto; font-family: ui-monospace, Menlo, monospace;
+             font-size: 0.75rem; user-select: text; }
+  #held div { display: flex; justify-content: flex-end; gap: 8px; }
+  /* dialogs */
+  #prefs { position: fixed; inset: 0; z-index: 9; display: flex; background: rgb(0 0 0 / 55%); padding: 12px; }
+  #prefs > form { margin: auto; display: flex; flex-direction: column; max-height: 100%; width: 34rem; max-width: 100%;
+                  background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+  #prefsBody { overflow-y: auto; padding: 12px 18px; }
+  #prefs h2 { margin: 0 0 8px; font-size: 1.05rem; }
+  #prefs fieldset { border: 0; border-top: 1px solid var(--border); margin: 10px 0 0; padding: 8px 0 0; }
+  #prefs legend { font-size: 0.6875rem; color: var(--dim); font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.04em; padding: 0 6px 0 0; }
+  .field { display: grid; grid-template-columns: 11em 1fr; gap: 8px; align-items: center; margin: 6px 0; }
+  .field input[type=text] { height: 28px; padding: 0 8px; background: var(--well); min-width: 0; }
+  .field .menu select { flex: 1; min-width: 0; }
+  .field .segmented, .field .checks { justify-self: start; }
+  /* a choice: circle, title and what it means */
+  .choice { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; margin: 8px 0; cursor: pointer; }
+  .choice strong { font-weight: 600; }
+  .choice span { grid-column: 2; color: var(--dim); font-size: 0.75rem; }
+  .choices { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  #prefs .note { color: var(--dim); font-size: 0.6875rem; margin: 8px 0 0; user-select: text; overflow-wrap: anywhere; }
+  #prefs .foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+  .danger { color: var(--error); }
+  #safetyModes { padding: 8px 18px; border-top: 1px solid var(--border); max-height: 35vh; overflow-y: auto; }
+  #safetyModes p { margin: 0; font-weight: 700; }
+  [hidden] { display: none !important; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+</head>
+<body>
+<!-- icons: Lucide (ISC license), see NOTICE.md -->
+<header>
+  <h1><span class="gr">gr.</span>agent</h1>
+  <span id="patch"></span>
+  <span id="where" hidden></span>
+  <button id="explain" type="button" class="icon" title="Explain this patch" aria-label="Explain this patch">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.42 10.92a1 1 0 0 0-.02-1.84L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.91a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg></button>
+  <button id="gear" type="button" class="icon" title="Settings" aria-label="Settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="notice" type="button" class="icon" title="Safety notice" aria-label="Safety notice">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.500 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.200 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.810 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></button>
+  <button id="new" type="button" class="icon" title="New conversation" aria-label="New conversation">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+  <button id="pin" type="button" class="icon" title="Keep above other windows" aria-label="Keep above other windows"
+          aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
+</header>
+<div id="settings">
+  <div class="line">
+    <span class="caption" id="aiText">AI</span>
+    <label class="menu"><span class="visually-hidden">AI</span><select id="backend" title="AI"></select>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></label>
+    <label class="visually-hidden" for="model">Model</label>
+    <input id="model" list="models" placeholder="default model" title="Model" autocomplete="off" spellcheck="false">
+    <datalist id="models"></datalist>
+  </div>
+  <div class="line">
+    <span class="caption" id="createText">Create</span>
+    <div id="target" class="segmented" role="radiogroup" aria-label="What to create"></div>
+  </div>
+  <div class="line">
+    <span class="caption" id="workbenchText">Workbench</span>
+    <span id="workbenchBox"><label class="check" title="Controls, muted output and guide around what is created">
+      <input id="workbench" type="checkbox"><span id="workbenchShort">controls, test sound and notes</span></label>
+      <button id="workbenchAbout" type="button" class="icon" aria-expanded="false" aria-controls="workbenchHelp"
+              title="What is the workbench?" aria-label="What is the workbench?">?</button></span>
+  </div>
+  <div id="workbenchHelp" class="explain" hidden></div>
+  <div class="line">
+    <span class="caption" id="libsText">Libraries</span>
+    <div id="libs">
+      <button id="libsButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="libsMenu">
+        <span id="libsSummary"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div id="libsMenu" role="group" aria-label="Libraries" hidden></div>
+    </div>
+  </div>
+</div>
+<main id="log" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"></main>
+<div id="offer" hidden>
+  <span id="offerText"></span>
+  <button id="open" type="button" class="primary">Open</button>
+  <button id="later" type="button">Not now</button>
+</div>
+<div id="held" role="region" aria-live="polite" hidden>
+  <p id="heldText"></p>
+  <ul id="heldItems"></ul>
+  <div><button id="heldDiscard" type="button">Discard</button>
+    <button id="heldApply" type="button" class="primary">Create anyway</button></div>
+</div>
+<div id="status" role="status"><span id="spinner" class="spinner" aria-hidden="true" hidden></span><span id="statusText"></span></div>
+<footer>
+  <ul id="commands" role="listbox" aria-label="Commands" hidden></ul>
+  <div id="attachments" hidden><ul id="thumbs" aria-label="Attached images"></ul><p id="attachNote" role="status"></p></div>
+  <div class="row">
+    <label class="visually-hidden" for="prompt">Prompt</label>
+    <textarea id="prompt" rows="3" placeholder="Describe the patch you want, or type / for commands"
+              aria-controls="commands" aria-describedby="hint"></textarea>
+    <div class="actions">
+      <button id="stop" type="button" class="icon" title="Stop (Esc)" aria-label="Stop" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+      <button id="send" type="button" class="icon primary" title="Send (Enter)" aria-label="Send">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
+    </div>
+  </div>
+  <p id="hint">Enter sends, Shift+Enter makes a new line. Paste or drop an image to attach it.</p>
+</footer>
+<div id="safety" role="dialog" aria-modal="true" aria-labelledby="safetyTitle" hidden>
+  <div>
+    <div id="safetyBody" tabindex="0">
+      <h2 id="safetyTitle"></h2>
+      <p id="safetyIntro"></p>
+      <ul id="safetyPoints"></ul>
+      <h3 id="safetyMoreTitle"></h3>
+      <ul id="safetyMore"></ul>
+    </div>
+    <div id="safetyModes" hidden></div>
+    <div id="safetyHeld" hidden><p id="safetyHeldTitle"></p><blockquote id="safetyHeldText"></blockquote></div>
+    <div class="foot"><button id="safetyClose" type="button"></button>
+      <button id="safetyAccept" type="button" class="primary"></button>
+      <button id="safetySend" type="button" class="primary" hidden></button></div>
+  </div>
+</div>
+<div id="prefs" role="dialog" aria-modal="true" aria-labelledby="prefsTitle" hidden>
+  <form id="prefsForm">
+    <div id="prefsBody"></div>
+    <div class="foot"><button id="prefsCancel" type="button">Cancel</button>
+      <button id="prefsSave" type="submit" class="primary">Save</button></div>
+  </form>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  // WKWebView (macOS) or WebView2 (Windows): both take a string
+  const native = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.gragent) ||
+                 (window.chrome && window.chrome.webview) || null;
+  const token = new URLSearchParams(location.search).get('t') || '';
+  let commands = [], matches = [], chosen = 0, busy = false;
+  let accepted = true, notice = null, texts = {}, wheres = {};
+  let held = '';   // the request waiting for the safety notice
+  // images: those the helper keeps for the next request, and those being prepared here
+  let attached = [], blocked = false, destination = '', imageNumber = 0;
+  const preparing = new Set();
+  let imageHint = '';   // what the status line says about the images
+  const MAX_IMAGES = 4, MAX_SIDE = 2000, MAX_BYTES = 3750000, MAX_FILE = 40e6;
+  // English until the helper sends the texts of the user's language
+  const t = (key, fallback) => texts[key] || fallback;
+  const history = []; let historyPos = 0;
+
+  // the window of gr_agent_host (native bridge) and the browser page of gr_agent_host.py (HTTP)
+  function send(message, failed) {
+    if (native) native.postMessage(JSON.stringify(message));
+    else fetch('/api/send', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Token': token},
+                             body: JSON.stringify(message)})
+      .then(r => { if (!r.ok) throw new Error(r.status); })
+      .catch(() => { status('The helper is not answering.'); if (failed) failed(); });
+  }
+  async function poll() {
+    let since = 0;
+    for (;;) {
+      try {
+        const r = await fetch('/api/events?since=' + since, {headers: {'X-Token': token}});
+        if (!r.ok) throw new Error(r.status);
+        const data = await r.json();
+        since = data.next;
+        data.events.forEach(receive);
+      } catch (e) {
+        status(t('lost', 'Connection lost. Open the window again from Pd.'));
+        await new Promise(done => setTimeout(done, 1500));
+      }
+    }
+  }
+
+  const names = {user: 'You', assistant: 'AI', error: 'Error', warning: 'Permission'};
+  // a text as nodes, with the "gr." of object names marked
+  function branded(text) {
+    return String(text).split(/\b(gr\.)(?=[a-z])/).map(part => {
+      if (part !== 'gr.') return document.createTextNode(part);
+      const mark = document.createElement('span');
+      mark.className = 'gr';
+      mark.textContent = part;
+      return mark;
+    });
+  }
+  function addMessage(role, text) {
+    const box = document.createElement('div');
+    box.className = 'msg ' + role;
+    if (names[role]) {
+      const h = document.createElement('h2');
+      h.textContent = t(role === 'user' ? 'you' : role, names[role]);
+      box.append(h);
+    }
+    box.append(...branded(role === 'command' ? '> ' + text : text));
+    $('log').append(box);
+    if (live) $('log').append(live.box);   // the answer being written stays at the end
+    $('log').scrollTop = $('log').scrollHeight;
+  }
+
+  // ---- the answer while it is written, in the manner of the AI that writes it
+  const agents = {claude: ['\u2733', '#d97757'], gemini: ['\u2726', '#5b8def'], opencode: ['\u25a3', '#8f98a3'],
+                  agy: ['\u25c6', '#8e7cc3'], ollama: ['\u25c9', '#c0985a'], api: ['\u25ce', '#10a37f'],
+                  command: ['\u203a_', '#8f98a3']};
+  let live = null;
+  function endLive() {
+    if (!live) return;
+    clearInterval(live.timer);
+    live.box.remove();
+    live = null;
+  }
+  function updateLive(m) {
+    if (m.end) { endLive(); return; }
+    const atEnd = $('log').scrollHeight - $('log').scrollTop - $('log').clientHeight < 40;
+    if (!live) {
+      const box = document.createElement('div');
+      box.className = 'msg live';
+      const [glyph, color] = agents[m.backend] || ['\u25cf', 'var(--accent)'];
+      box.style.setProperty('--agent', color);
+      const head = document.createElement('h2');
+      const parts = {};
+      for (const name of ['glyph', 'who', 'meter']) {
+        parts[name] = document.createElement('span');
+        parts[name].className = name;
+        head.append(parts[name]);
+      }
+      parts.glyph.textContent = glyph;
+      parts.glyph.setAttribute('aria-hidden', 'true');
+      parts.who.textContent = (m.backend || t('assistant', 'AI')) + (m.model ? ' \u00b7 ' + m.model : '');
+      for (const [name, tag] of [['steps', 'ol'], ['thinking', 'p'], ['text', 'div'], ['boxes', 'p']]) {
+        parts[name] = document.createElement(tag);
+        parts[name].className = name;
+        parts[name].hidden = true;
+      }
+      box.append(head, parts.steps, parts.thinking, parts.text, parts.boxes);
+      $('log').append(box);
+      live = {box, parts, begin: Date.now(), tokens: ''};
+      live.timer = setInterval(() => meter(), 1000);
+    }
+    const p = live.parts;
+    if (m.step !== undefined) {
+      // the counters of "patching... ~120 tok" go to the meter, not to the list of steps
+      const text = m.step.replace(/\s+(~?\d+ tok|\d+ s)$/, '');
+      if (text && (!p.steps.lastChild || p.steps.lastChild.textContent !== text)) {
+        const li = document.createElement('li');
+        li.textContent = text;
+        p.steps.append(li);
+        p.steps.hidden = false;
+        p.text.hidden = p.thinking.hidden = p.boxes.hidden = true;
+      }
+    } else {
+      if (m.tokens) live.tokens = (m.exact ? '' : '~') + m.tokens + ' tok';
+      const show = (el, value) => { el.hidden = !value; el.textContent = value || ''; };
+      show(p.thinking, m.text ? '' : m.thinking);
+      show(p.text, m.text);
+      show(p.boxes, m.boxes ? t('writingBoxes', 'writing the patch: {n} boxes').replace('{n}', m.boxes) : '');
+    }
+    meter();
+    if (atEnd) $('log').scrollTop = $('log').scrollHeight;
+  }
+  function meter() {
+    if (!live) return;
+    const secs = Math.round((Date.now() - live.begin) / 1000);
+    live.parts.meter.textContent = secs + ' s' + (live.tokens ? ' \u00b7 ' + live.tokens : '');
+  }
+
+  // ---- a patch that waits for permission
+  let security = {mode: 'ask', allow: {}, chosen: false};
+  const kinds = {read: 'reads files or folders', write: 'changes or records files', network: 'uses the network',
+                 pd: 'sends messages to Pd', programs: 'runs programs or scripts'};
+  const kindText = k => t('kind_' + k, kinds[k] || k);
+  function setHeld(pending) {
+    const items = (pending && pending.items) || [];
+    $('held').hidden = !items.length;
+    if (!items.length) return;
+    const disarmed = pending.mode === 'disarm';
+    $('heldText').textContent = disarmed
+      ? t('heldDisarmed', 'Created with these boxes blocked. It may work only in part until you activate them.')
+      : t('heldAsk', 'Not created yet: this patch needs your permission.');
+    $('heldItems').replaceChildren(...items.map(i => {
+      const li = document.createElement('li');
+      li.textContent = i.box + ' \u2014 ' + kindText(i.kind);
+      return li;
+    }));
+    $('heldApply').textContent = disarmed ? t('activate', 'Activate') : t('createAnyway', 'Create anyway');
+    $('heldDiscard').textContent = disarmed ? t('keepBlocked', 'Keep blocked') : t('discard', 'Discard');
+  }
+
+  // ---- the choice of what happens with risky patches
+  const modes = {
+    ask: ['Ask me first', 'Nothing is created until you click "Create anyway".'],
+    disarm: ['Create, with risky boxes blocked', 'It appears at once; those boxes stay off until you click "Activate".'],
+    allow: ['Create everything without asking', 'Not recommended: a patch can run programs or erase files as soon as it appears.']};
+  function choice(name, value, checked, title, text, kind) {
+    const label = document.createElement('label'), input = document.createElement('input'),
+          strong = document.createElement('strong'), span = document.createElement('span');
+    label.className = 'choice' + (value === 'allow' ? ' danger' : '');
+    input.type = kind || 'radio';
+    input.name = name;
+    input.value = value;
+    input.checked = checked;
+    strong.textContent = title;
+    span.textContent = text;
+    label.append(input, strong, span);
+    return label;
+  }
+  const modeChoices = (name, current) => Object.keys(modes).map(m =>
+    choice(name, m, current === m, t('mode_' + m, modes[m][0]), t('mode_' + m + '_text', modes[m][1])));
+  const checkedValue = name => { const e = document.querySelector('input[name="' + name + '"]:checked'); return e ? e.value : ''; };
+
+  // ---- the settings (the gear)
+  let prefs = null, options = {backends: [], targets: [], installed: []};
+  // languages offered for the replies, each written in itself
+  const LANGUAGES = ['Português (Brasil)', 'Português (Portugal)', 'English', 'Español', 'Français', 'Deutsch', 'Italiano',
+                     'Nederlands', 'Polski', 'Русский', 'Türkçe', 'العربية', 'हिन्दी', '中文', '日本語', '한국어'];
+  const WINDOW_LANGUAGES = [['en', 'English'], ['pt-BR', 'Português (Brasil)'], ['es', 'Español']];
+  const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  function openPrefs() {
+    if (!prefs || !$('safety').hidden) return;
+    const body = $('prefsBody');
+    const title = document.createElement('h2');
+    title.id = 'prefsTitle';
+    title.textContent = t('settings', 'Settings');
+    const element = (tag, className, text) => {
+      const e = document.createElement(tag);
+      if (className) e.className = className;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    };
+    const group = (name, ...children) => {
+      const set = element('fieldset');
+      set.append(element('legend', '', name), ...children);
+      return set;
+    };
+    const row = (name, control, tag) => {
+      const line = element(tag || 'div', 'field');
+      line.append(element('span', '', name), control);
+      return line;
+    };
+    // a closed list, drawn as the ones of the window
+    const menu = (key, name, values, value) => {
+      const box = element('span', 'menu'), select = element('select');
+      select.id = 'pref_' + key;
+      select.setAttribute('aria-label', name);
+      select.replaceChildren(...values.map(([v, text]) => new Option(text, v)));
+      select.value = value;
+      box.append(select);
+      box.insertAdjacentHTML('beforeend', CHEVRON);
+      return row(name, box);
+    };
+    const buttons = (key, name, values, value, label) => {
+      const box = element('div', 'segmented');
+      box.id = 'pref_' + key;
+      box.setAttribute('role', 'radiogroup');
+      box.setAttribute('aria-label', name);
+      segmented(box, values, value, null, label);
+      return row(name, box);
+    };
+    const text = (key, name, value, placeholder, list) => {
+      const input = element('input');
+      input.type = 'text';
+      input.id = 'pref_' + key;
+      input.value = value;
+      input.placeholder = placeholder;
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      if (list) input.setAttribute('list', list);
+      return row(name, input, 'label');
+    };
+    const plain = list => list.map(v => [v, v]);
+    const onOff = v => v === 'on' ? t('on', 'on') : t('off', 'off');
+
+    const libraries = element('div', 'checks');
+    libraries.id = 'pref_libs';
+    libraries.setAttribute('role', 'group');
+    libraries.setAttribute('aria-label', t('libraries', 'Libraries'));
+    libraries.replaceChildren(...libraryBoxes(options.installed, prefs.libs, 'preflib'));
+    const missing = LIBRARIES.filter(l => !options.installed.includes(l));
+    const librariesNote = element('p', 'note', t('librariesNote', 'Pd vanilla is always available.') +
+      (missing.length ? ' ' + t('librariesMissing', 'Not installed: {list}.').replace('{list}', missing.join(', ')) : ''));
+
+    const about = element('div', 'explain');
+    about.replaceChildren(...workbenchExplanation());
+
+    // a language set by command that is not in the list stays available
+    const replies = [['auto', t('autoLanguage', 'the one you write in')], ...plain(LANGUAGES)];
+    if (prefs.lang && !replies.some(([v]) => v === prefs.lang)) replies.push([prefs.lang, prefs.lang]);
+
+    const sec = prefs.security || security;
+    const modeSet = group(t('securityTitle', 'Safety: patches that need permission'), ...modeChoices('mode', sec.mode));
+    const permitted = element('div', 'choices');
+    permitted.replaceChildren(...Object.keys(kinds).map(k => {
+      const label = element('label', 'check'), box = element('input');
+      box.type = 'checkbox';
+      box.name = 'allow';
+      box.value = k;
+      box.checked = !!(sec.allow || {})[k];
+      label.append(box, document.createTextNode(kindText(k)));
+      return label;
+    }));
+    const confirm = choice('confirmAllow', 'yes', sec.mode === 'allow', t('confirmAllow', 'I understand the risk'), '', 'checkbox');
+    modeSet.append(confirm, element('p', 'note', t('permittedTitle', 'Never ask for boxes that:')), permitted);
+    const note = element('p', 'note', t('prefsNote', 'Saved in {folder}: config.json and security.json. An object with its own @ settings keeps them.')
+      .replace('{folder}', prefs.folder || ''));
+    body.replaceChildren(title,
+      group(t('defaults', 'Defaults for every patch'),
+        menu('backend', t('defaultAI', 'Default AI'), plain(options.backends), prefs.backend),
+        text('model', t('defaultModel', 'Default model'), prefs.model, t('model', 'default model'), 'models'),
+        buttons('target', t('create', 'What to create'), options.targets, prefs.target)),
+      group(t('libraries', 'Libraries'), libraries, librariesNote),
+      group(t('workbench', 'Workbench'), about,
+        buttons('workbench', t('workbench', 'Workbench'), ['on', 'off'], prefs.workbench, onOff),
+        menu('bench_source', t('testSource', 'Test source'), [['auto', t('sourceAuto', 'chosen by the AI')],
+             ['pulse', t('sourcePulse', 'short notes')], ['noise', t('sourceNoise', 'noise')], ['tone', t('sourceTone', 'steady tone')],
+             ['mic', t('sourceMic', 'microphone')], ['none', t('sourceNone', 'none')]], prefs.bench_source),
+        buttons('bench_guide', t('guide', 'Guide notes'), ['on', 'off'], prefs.bench_guide, onOff)),
+      group(t('language', 'Language'),
+        menu('lang', t('replyLanguage', 'Replies and guide'), replies, prefs.lang),
+        menu('ui_lang', t('windowLanguage', 'Window and notices'),
+             [['', t('systemLanguage', 'system')], ...WINDOW_LANGUAGES], prefs.ui_lang)),
+      modeSet, note);
+    const sync = () => {
+      const all = checkedValue('mode') === 'allow';
+      confirm.hidden = !all;
+      $('prefsSave').disabled = all && !confirm.querySelector('input').checked;
+    };
+    modeSet.addEventListener('change', sync);
+    sync();
+    $('prefs').hidden = false;
+    $('pref_backend').focus();
+  }
+  function closePrefs() { $('prefs').hidden = true; $('prompt').focus(); }
+  function savePrefs(e) {
+    e.preventDefault();
+    const values = {libs: checkedLibs('preflib', options.installed, prefs.libs)};
+    for (const key of ['backend', 'model', 'bench_source', 'lang', 'ui_lang']) values[key] = $('pref_' + key).value.trim();
+    for (const key of ['target', 'workbench', 'bench_guide']) values[key] = $('pref_' + key).dataset.value;
+    const allow = {};
+    for (const box of document.querySelectorAll('input[name="allow"]')) allow[box.value] = box.checked;
+    send({op: 'preferences', values, security: {mode: checkedValue('mode') || 'ask', allow}});
+    closePrefs();
+  }
+  const status = text => { $('statusText').textContent = text; };
+  function setBusy(on) {
+    busy = on;
+    $('spinner').hidden = !on; $('stop').hidden = !on; $('send').disabled = on;
+    $('status').hidden = on;   // while it works, the answer under the request shows what is happening
+  }
+  function setOffer(object) {
+    const name = object && object.name;
+    $('offer').hidden = !name;
+    if (name) $('offerText').textContent = t('openQuestion', 'Open {name} in Pd?')
+      .replace('{name}', (object.kind === 'subpatch' ? 'pd ' : '') + name);
+  }
+
+  function setLocale(locale) {
+    texts = (locale && locale.ui) || {};
+    wheres = (locale && locale.where) || {};
+    notice = (locale && locale.safety) || null;
+    const label = (id, key, fallback) => { $(id).title = t(key, fallback); $(id).setAttribute('aria-label', t(key, fallback)); };
+    label('new', 'newConversation', 'New conversation');
+    label('gear', 'settings', 'Settings');
+    $('prefsCancel').textContent = t('cancel', 'Cancel');
+    $('prefsSave').textContent = t('save', 'Save');
+    label('pin', 'pin', 'Keep above other windows');
+    label('notice', 'safety', 'Safety notice');
+    label('explain', 'explain', 'Explain this patch');
+    label('send', 'send', 'Send (Enter)');
+    label('stop', 'stop', 'Stop (Esc)');
+    $('backend').title = t('ai', 'AI');
+    $('model').placeholder = t('model', 'default model');
+    $('target').setAttribute('aria-label', t('create', 'What to create'));
+    $('createText').textContent = t('createShort', 'Create');
+    $('aiText').textContent = t('aiShort', 'AI');
+    $('prompt').placeholder = t('placeholder', 'Describe the patch you want, or type / for commands');
+    document.querySelector('label[for="prompt"]').textContent = t('prompt', 'Prompt');
+    $('hint').textContent = t('hint', 'Enter sends, Shift+Enter makes a new line. Paste or drop an image to attach it.');
+    $('thumbs').setAttribute('aria-label', t('images', 'Attached images'));
+    $('open').textContent = t('open', 'Open');
+    $('later').textContent = t('notNow', 'Not now');
+    if (!notice) return;
+    $('safetyTitle').textContent = notice.title;
+    $('safetyIntro').textContent = notice.intro;
+    $('safetyPoints').replaceChildren(...notice.points.map(([head, body]) => {
+      const li = document.createElement('li'), strong = document.createElement('strong');
+      strong.textContent = head + '. ';
+      li.append(strong, document.createTextNode(body));
+      return li;
+    }));
+    $('safetyMoreTitle').textContent = notice.moreTitle;
+    $('safetyMore').replaceChildren(...notice.more.map(([name, url]) => {
+      const li = document.createElement('li'), a = document.createElement('a');
+      a.textContent = name;
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noreferrer';
+      // the native window opens it in the browser
+      if (native) a.addEventListener('click', e => { e.preventDefault(); send({op: 'link', url}); });
+      li.append(a);
+      return li;
+    }));
+  }
+  function showNotice(on) {
+    if (on && !notice) return;
+    $('safety').hidden = !on;
+    $('safetyAccept').hidden = accepted;
+    // with a request waiting, accepting asks what to do with it
+    const waiting = !accepted && held !== '';
+    $('safetyHeld').hidden = !waiting;
+    $('safetySend').hidden = !waiting;
+    $('safetyAccept').classList.toggle('primary', !waiting);
+    // before accepting, the user says what happens with patches that can do harm
+    $('safetyModes').hidden = accepted;
+    if (!accepted) {
+      const chosen = checkedValue('safetyMode') || security.mode;
+      const head = document.createElement('p');
+      head.textContent = t('securityTitle', 'Safety: patches that need permission');
+      $('safetyModes').replaceChildren(head, ...modeChoices('safetyMode', chosen));
+    }
+    if (notice) {
+      $('safetyAccept').textContent = notice.accept;
+      $('safetyClose').textContent = notice.close;
+      $('safetyHeldTitle').textContent = notice.held || 'Your request is waiting:';
+      $('safetySend').textContent = notice.acceptSend || 'Accept and send';
+      $('safetyHeldText').textContent = held;
+    }
+    if (on) $('safetyBody').focus(); else $('prompt').focus();
+  }
+  function setWhere(where) {
+    destination = where || '';
+    $('where').hidden = !where;
+    $('where').className = where || '';
+    const whole = wheres[where] || where || '';
+    $('where').textContent = whole.split(':')[0];
+    $('where').title = whole;
+  }
+
+  // colors of the object's theme; null: the page's own
+  const roles = {surface: ['--surface'], well: ['--well'], raised: ['--raised'], border: ['--border'],
+                 text: ['--text'], textDim: ['--dim'], accent: ['--accent'], onAccent: ['--on-accent']};
+  function setTheme(theme) {
+    const style = document.documentElement.style;
+    // the red of the names: the one of the logo on light colors, a lighter one on dark colors
+    const hex = theme && /^#[0-9a-f]{6}$/i.test(theme.surface) ? parseInt(theme.surface.slice(1), 16) : null;
+    const light = hex !== null && 0.299 * (hex >> 16) + 0.587 * (hex >> 8 & 255) + 0.114 * (hex & 255) > 128;
+    document.documentElement.classList.toggle('light', light);
+    if (light) style.setProperty('--brand', '#c8102e');
+    else style.removeProperty('--brand');
+    for (const [key, vars] of Object.entries(roles))
+      for (const v of vars)
+        if (theme && /^#[0-9a-f]{6}$/i.test(theme[key])) style.setProperty(v, theme[key]);
+        else style.removeProperty(v);
+  }
+
+  // which object libraries the AI may use: one box per library found; Pd vanilla is always there
+  const LIBRARIES = ['gramsci', 'else'];
+  const libsList = value => value === 'default' || !value ? LIBRARIES.slice() : value.split('+').filter(v => LIBRARIES.includes(v));
+  const libsValue = list => list.length === LIBRARIES.length ? 'default' : LIBRARIES.filter(v => list.includes(v)).join('+') || 'vanilla';
+  function libraryBoxes(installed, value, name, changed) {
+    const chosen = libsList(value);
+    return LIBRARIES.filter(l => installed.includes(l)).map(l => {
+      const label = document.createElement('label'), input = document.createElement('input');
+      label.className = 'check';
+      input.type = 'checkbox';
+      input.name = name;
+      input.value = l;
+      input.checked = chosen.includes(l);
+      if (changed) input.addEventListener('change', changed);
+      label.append(input, document.createTextNode(l === 'else' ? 'ELSE' : l));
+      return label;
+    });
+  }
+  // a library that is not installed keeps its place in the setting: it counts again once installed
+  function checkedLibs(name, installed, before) {
+    const list = Array.from(document.querySelectorAll('input[name="' + name + '"]:checked'), e => e.value);
+    return libsValue(list.concat(libsList(before).filter(l => !installed.includes(l))));
+  }
+  const LIBRARY_NAMES = {gramsci: 'gramsci', else: 'ELSE'};
+  function librarySummary(installed, value) {
+    const used = libsList(value).filter(l => installed.includes(l));
+    return used.length ? used.map(l => LIBRARY_NAMES[l]).join(', ') : t('vanillaOnly', 'Pd vanilla only');
+  }
+  function setLibraries(installed, value) {
+    const vanilla = document.createElement('label'), box = document.createElement('input');
+    vanilla.className = 'check';
+    box.type = 'checkbox';
+    box.checked = box.disabled = true;
+    vanilla.append(box, document.createTextNode('Pd vanilla'));
+    const boxes = libraryBoxes(installed, value, 'lib', () => {
+      const next = checkedLibs('lib', installed, value);
+      value = next;
+      $('libsSummary').textContent = librarySummary(installed, next);
+      send({op: 'set', key: 'libs', value: next});
+    });
+    const missing = LIBRARIES.filter(l => !installed.includes(l)).map(l => LIBRARY_NAMES[l]);
+    const note = document.createElement('p');
+    note.textContent = (missing.length ? t('librariesMissing', 'Not installed: {list}.').replace('{list}', missing.join(', ')) + ' ' : '') +
+      t('librariesOthers', 'Other libraries cannot be chosen yet: gr.agent has no index of their objects.');
+    $('libsMenu').replaceChildren(vanilla, ...boxes, note);
+    $('libsSummary').textContent = librarySummary(installed, value);
+    $('libsText').textContent = t('libraries', 'Libraries');
+    $('libsMenu').setAttribute('aria-label', t('libraries', 'Libraries'));
+    $('libsButton').title = t('librariesNote', 'Pd vanilla is always available.');
+  }
+  function showLibraries(on) {
+    $('libsMenu').hidden = !on;
+    $('libsButton').setAttribute('aria-expanded', on);
+  }
+
+  // what the workbench is, in words
+  const WORKBENCH_PARTS = {
+    workbenchPartObject: 'the object itself, in [pd core] or as an abstraction',
+    workbenchPartControls: 'graphical controls for its parameters',
+    workbenchPartSource: 'a test sound, when it has audio inputs',
+    workbenchPartOutput: 'a gr.dac~ that starts muted',
+    workbenchPartGuide: 'short notes on how to use it'};
+  function workbenchExplanation() {
+    const intro = document.createElement('p'), list = document.createElement('ul'), end = document.createElement('p');
+    intro.textContent = t('workbenchIntro', 'With the workbench on, you do not get a bare object: gr.agent makes a subpatch around it, ready to be tried, with:');
+    list.replaceChildren(...Object.entries(WORKBENCH_PARTS).map(([key, text]) => {
+      const li = document.createElement('li');
+      li.append(...branded(t(key, text)));
+      return li;
+    }));
+    end.textContent = t('workbenchEnd', 'Open it to play. Its inlets and outlets let you use it in your patch. Off: only the object is created.');
+    return [intro, list, end];
+  }
+
+  // a row of exclusive buttons (as gr.tab)
+  function segmented(group, list, value, changed, label) {
+    group.replaceChildren(...list.map(v => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.role = 'radio';
+      b.value = v;
+      b.textContent = label ? label(v) : v;
+      b.setAttribute('aria-checked', v === value);
+      b.tabIndex = v === value ? 0 : -1;
+      b.addEventListener('click', () => choose(v));
+      return b;
+    }));
+    group.dataset.value = value;
+    function choose(v) {
+      segmented(group, list, v, changed, label);
+      group.querySelector('[aria-checked="true"]').focus();
+      if (changed) changed(v);
+    }
+    group.onkeydown = e => {
+      const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+      if (!step) return;
+      e.preventDefault();
+      choose(list[(list.indexOf(group.dataset.value) + step + list.length) % list.length]);
+    };
+  }
+  function setTargets(list, value) {
+    segmented($('target'), list, value, v => send({op: 'set', key: 'target', value: v}));
+  }
+
+  function hint(text) {
+    imageHint = text;
+    status(text);
+  }
+  function clearHint() {
+    if (imageHint && $('statusText').textContent === imageHint) status('');
+    imageHint = '';
+  }
+  function renderAttachments() {
+    if (!preparing.size && imageHint === t('imagePreparing', 'Preparing the image...')) clearHint();
+    const items = attached.map(a => {
+      const li = document.createElement('li');
+      const img = document.createElement('img');
+      img.alt = a.label;
+      if (/^data:image\//.test(a.thumb)) img.src = a.thumb;
+      const label = document.createElement('span');
+      label.textContent = a.label;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.title = t('imageRemove', 'Remove image');
+      remove.setAttribute('aria-label', remove.title + ' ' + a.label);
+      remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+      remove.addEventListener('click', () => { send({op: 'detach', id: a.id}); $('prompt').focus(); });
+      li.append(img, label, remove);
+      return li;
+    });
+    for (const id of preparing) {
+      const li = document.createElement('li'), box = document.createElement('div'), spin = document.createElement('span');
+      box.className = 'preparing';
+      spin.className = 'spinner';
+      box.append(spin);
+      li.append(box);
+      items.push(li);
+    }
+    $('thumbs').replaceChildren(...items);
+    $('attachments').hidden = !items.length;
+    const note = $('attachNote');
+    note.classList.toggle('error', blocked);
+    note.textContent = blocked
+      ? t('imageBlocked', '{ai} cannot receive images here: choose another AI or remove the image.')
+          .replace('{ai}', $('backend').value)
+      : destination === 'local' ? t('imageNextLocal', 'Sent with your next request.')
+      : t('imageNext', 'Sent with your next request: it leaves this computer.');
+  }
+
+  // PNG, JPEG, GIF or WebP by their first bytes, whatever the file says it is
+  function formatOf(bytes) {
+    const ascii = (at, text) => [...text].every((c, i) => bytes[at + i] === c.charCodeAt(0));
+    if (bytes[0] === 0x89 && ascii(1, 'PNG')) return 'image/png';
+    if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return 'image/jpeg';
+    if (ascii(0, 'GIF87a') || ascii(0, 'GIF89a')) return 'image/gif';
+    if (ascii(0, 'RIFF') && ascii(8, 'WEBP')) return 'image/webp';
+    return '';
+  }
+  const read = (blob, how) => new Promise((done, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result);
+    reader.onerror = fail;
+    reader[how](blob);
+  });
+  // Drawn again, which reduces large images and leaves out metadata (such as where a photo was taken):
+  // a JPEG stays one; the others become PNG, or JPEG if too large
+  async function prepare(file) {
+    if (file.size > MAX_FILE) throw new Error('large');
+    const type = formatOf(new Uint8Array(await read(file.slice(0, 16), 'readAsArrayBuffer')));
+    if (!type) throw new Error('format');
+    const url = await read(new Blob([file], {type}), 'readAsDataURL');
+    const img = await new Promise((done, fail) => {
+      const i = new Image();
+      i.onload = () => done(i);
+      i.onerror = fail;
+      i.src = url;
+    });
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error('empty');
+    const draw = (scale, kind) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const g = canvas.getContext('2d');
+      if (kind === 'image/jpeg') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, canvas.width, canvas.height); }
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL(kind, 0.9);
+    };
+    const side = Math.max(img.naturalWidth, img.naturalHeight);
+    let scale = Math.min(1, MAX_SIDE / side), kind = type === 'image/jpeg' ? type : 'image/png';
+    for (let i = 0; i < 12; ++i) {
+      const out = draw(scale, kind), data = out.slice(out.indexOf(',') + 1);
+      if (data.length <= Math.floor(MAX_BYTES / 3) * 4) return {data, thumb: draw(Math.min(1, 188 / side), 'image/png')};
+      if (kind === 'image/png') kind = 'image/jpeg'; else scale *= 0.75;
+    }
+    throw new Error('large');
+  }
+  function addImages(files) {
+    if (!$('safety').hidden) return;
+    for (const file of files) {
+      if (attached.length + preparing.size >= MAX_IMAGES) {
+        addMessage('error', t('imageTooMany', 'At most {n} images go with a request.').replace('{n}', MAX_IMAGES));
+        break;
+      }
+      const id = 'i' + Date.now().toString(36) + '-' + (imageNumber++) + '-' + Math.floor(Math.random() * 1e6).toString(36);
+      const drop = () => { preparing.delete(id); renderAttachments(); };
+      preparing.add(id);
+      renderAttachments();
+      prepare(file).then(p => send({op: 'attach', id, data: p.data, thumb: p.thumb}, drop), () => {
+        drop();
+        addMessage('error', t('imageBad', 'This file could not be attached: only PNG, JPEG, GIF and WebP images.'));
+      });
+    }
+  }
+
+  document.addEventListener('paste', e => {
+    const data = e.clipboardData;
+    if (!data) return;
+    let files = Array.from(data.files || []);
+    if (!files.length)
+      files = Array.from(data.items || []).filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    const images = files.filter(f => !f.type || f.type.startsWith('image/'));
+    if (!images.length) return;   // text, as usual
+    // copied cells or formatted text also carry a picture of themselves: that is a text paste. An
+    // address or a file name beside the image is not
+    const text = (data.getData('text/plain') || '').trim();
+    if (text && !/^([a-z][a-z0-9+.-]*:\/\/\S+|[^\n]*\.(png|jpe?g|gif|webp|tiff?|heic|bmp))$/i.test(text)) return;
+    e.preventDefault();
+    addImages(images);
+  });
+  const dragsFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+  for (const kind of ['dragenter', 'dragover'])
+    document.addEventListener(kind, e => {
+      if (!dragsFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      document.body.classList.add('dropping');
+    });
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+  document.addEventListener('drop', e => {
+    document.body.classList.remove('dropping');
+    if (!dragsFiles(e)) return;
+    e.preventDefault();   // never opened by the window
+    addImages(Array.from(e.dataTransfer.files));
+  });
+
+  function receive(m) {
+    if (m.type === 'snapshot') {
+      setLocale(m.locale);
+      setWhere(m.where);
+      prefs = m.preferences || prefs;
+      if (prefs && prefs.security) security = prefs.security;
+      options = {backends: m.backends || [], targets: m.targets || [], installed: m.installed || []};
+      attached = m.attachments || [];
+      blocked = !!m.blocked;
+      for (const a of attached) preparing.delete(a.id);
+      const first = accepted && m.accepted === false;
+      accepted = m.accepted !== false;
+      held = m.held || '';
+      if (!accepted && (first || $('safety').hidden)) showNotice(true);
+      else if (!$('safety').hidden) showNotice(!accepted);
+      $('log').replaceChildren();
+      m.messages.forEach(x => addMessage(x.role, x.text));
+      if (!m.messages.length)
+        addMessage('system', t('empty', 'Describe what you want and it is created in {patch}. Type /help for the commands.')
+          .replace('{patch}', m.patch || 'your patch'));
+      commands = m.commands || [];
+      $('backend').replaceChildren(...(m.backends || []).map(v => new Option(v, v)));
+      $('backend').value = m.settings.backend;
+      if (Array.isArray(m.models)) $('models').replaceChildren(...m.models.map(v => new Option(v, v)));
+      setTargets(m.targets || [], m.settings.target);
+      setLibraries(m.installed || [], m.settings.libs || 'default');
+      $('workbench').checked = m.settings.workbench !== 'off';
+      $('workbenchText').textContent = t('workbench', 'Workbench');
+      $('workbenchShort').textContent = t('workbenchShort', 'controls, test sound and notes');
+      for (const id of ['workbenchAbout']) {
+        $(id).title = t('workbenchAsk', 'What is the workbench?');
+        $(id).setAttribute('aria-label', $(id).title);
+      }
+      $('workbench').parentElement.title = t('workbenchHint', 'Controls, test sound, muted output and notes around what is created');
+      $('workbenchHelp').replaceChildren(...workbenchExplanation());
+      $('model').value = m.settings.model || '';
+      $('patch').textContent = m.patch || '';
+      document.title = 'gr.agent - ' + (m.patch || '');
+      setTheme(m.theme);
+      setBusy(m.busy);
+      if (!m.busy) status('');
+      setOffer(null);
+      renderAttachments();
+      setHeld(m.pending);
+      live = live && (clearInterval(live.timer), null);
+      if (m.openPreferences) openPrefs();
+    } else if (m.type === 'msg') addMessage(m.role, m.text);
+    else if (m.type === 'attachments') {
+      attached = m.list || [];
+      blocked = !!m.blocked;
+      for (const a of attached) preparing.delete(a.id);
+      if (m.rejected) preparing.delete(m.rejected);
+      renderAttachments();
+    }
+    else if (m.type === 'draft') {   // a request that was not sent
+      if (!$('prompt').value) { $('prompt').value = m.text; showCommands(); }
+    }
+    else if (m.type === 'busy') { setBusy(m.busy); status(m.text); }
+    else if (m.type === 'offer') setOffer(m);
+    else if (m.type === 'live') updateLive(m);
+    else if (m.type === 'held') setHeld(m);
+    else if (m.type === 'preferences') openPrefs();
+    else if (m.type === 'models') $('models').replaceChildren(...m.models.map(v => new Option(v, v)));
+    else if (m.type === 'theme') setTheme(m.theme);
+    else if (m.type === 'safety') {
+      if (m.held) held = m.held;
+      showNotice(true);
+    }
+    else if (m.type === 'pin') {   // only the native window can stay above the others
+      $('pin').hidden = false;
+      $('pin').setAttribute('aria-pressed', m.pinned);
+    }
+  }
+
+  // the images shown go with a request or an explanation
+  const ids = () => attached.map(a => a.id);
+  function stillPreparing() {
+    if (preparing.size) hint(t('imagePreparing', 'Preparing the image...'));
+    return preparing.size > 0;
+  }
+  function submit(text) {
+    text = (text !== undefined ? text : $('prompt').value).trim();
+    if (!text) {
+      if (attached.length) hint(t('imageNeedsText', 'Write what to do with the image, then press Enter.'));
+      return;
+    }
+    if (busy && !text.startsWith('/')) return;
+    const asks = !text.startsWith('/') || /^\/(explain|teachme)(\s|$)/.test(text);
+    if (asks && stillPreparing()) return;
+    clearHint();
+    history.push(text); historyPos = history.length;
+    $('prompt').value = '';
+    showCommands();
+    send({op: 'input', text, images: ids()});
+  }
+
+  function showCommands() {
+    const text = $('prompt').value;
+    matches = /^\/\S*$/.test(text) ? commands.filter(c => c[0].startsWith(text)) : [];
+    if (matches.length === 1 && matches[0][0] === text) matches = [];
+    chosen = Math.min(chosen, Math.max(0, matches.length - 1));
+    $('commands').hidden = !matches.length;
+    $('commands').replaceChildren(...matches.map((c, i) => {
+      const li = document.createElement('li');
+      li.id = 'cmd' + i;
+      li.role = 'option';
+      li.setAttribute('aria-selected', i === chosen);
+      const code = document.createElement('code');
+      code.textContent = c[0];
+      li.append(code, document.createTextNode(c[1]));
+      li.addEventListener('mousedown', e => { e.preventDefault(); complete(i); });
+      return li;
+    }));
+    if (matches.length) $('prompt').setAttribute('aria-activedescendant', 'cmd' + chosen);
+    else $('prompt').removeAttribute('aria-activedescendant');
+  }
+  function complete(i) {
+    $('prompt').value = matches[i][0].split(' ')[0] + ' ';
+    showCommands();
+    $('prompt').focus();
+  }
+
+  $('prompt').addEventListener('input', () => { chosen = 0; showCommands(); });
+  $('prompt').addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    const open = matches.length > 0;
+    if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      chosen = (chosen + (e.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length;
+      showCommands();
+    } else if (open && (e.key === 'Tab' && !e.shiftKey)) {
+      e.preventDefault(); complete(chosen);
+    } else if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const exact = open && matches.some(c => c[0].split(' ')[0] === $('prompt').value.trim());
+      if (open && !exact) complete(chosen); else submit();
+    } else if (e.key === 'Escape') {
+      if (open) { matches = []; $('commands').hidden = true; } else if (busy) send({op: 'stop'});
+    } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && (!$('prompt').value || history.includes($('prompt').value))) {
+      if (!history.length) return;
+      e.preventDefault();
+      historyPos = Math.max(0, Math.min(history.length, historyPos + (e.key === 'ArrowUp' ? -1 : 1)));
+      $('prompt').value = history[historyPos] || '';
+    }
+  });
+  $('send').addEventListener('click', () => submit());
+  $('stop').addEventListener('click', () => send({op: 'stop'}));
+  $('new').addEventListener('click', () => send({op: 'new'}));
+  $('open').addEventListener('click', () => { send({op: 'open'}); setOffer(null); });
+  $('later').addEventListener('click', () => setOffer(null));
+  $('pin').addEventListener('click', () => send({op: 'pin', value: $('pin').getAttribute('aria-pressed') !== 'true'}));
+  $('notice').addEventListener('click', () => showNotice(true));
+  $('explain').addEventListener('click', () => {
+    if (!busy && !stillPreparing()) send({op: 'explain', images: ids()});
+  });
+  $('safetyClose').addEventListener('click', () => showNotice(false));
+  $('workbenchAbout').addEventListener('click', () => {
+    $('workbenchHelp').hidden = !$('workbenchHelp').hidden;
+    $('workbenchAbout').setAttribute('aria-expanded', !$('workbenchHelp').hidden);
+  });
+  $('gear').addEventListener('click', openPrefs);
+  $('libsButton').addEventListener('click', () => showLibraries($('libsMenu').hidden));
+  document.addEventListener('click', e => { if (!$('libs').contains(e.target)) showLibraries(false); });
+  $('libs').addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('libsMenu').hidden) { showLibraries(false); $('libsButton').focus(); }
+  });
+  $('prefsCancel').addEventListener('click', closePrefs);
+  $('prefsForm').addEventListener('submit', savePrefs);
+  $('prefs').addEventListener('keydown', e => { if (e.key === 'Escape') closePrefs(); });
+  $('heldApply').addEventListener('click', () => { if (!busy) { send({op: 'apply'}); setHeld(null); } });
+  $('heldDiscard').addEventListener('click', () => { if (!busy) { send({op: 'discard'}); setHeld(null); } });
+  function accept(sendHeld) {
+    accepted = true;
+    showNotice(false);
+    // not sent: the text goes to the prompt box, to be changed or sent later
+    if (!sendHeld && held) { $('prompt').value = held; showCommands(); }
+    held = '';
+    const mode = checkedValue('safetyMode');
+    if (mode) security.mode = mode;
+    send({op: 'accept', send: sendHeld, mode});
+  }
+  $('safetyAccept').addEventListener('click', () => accept(false));
+  $('safetySend').addEventListener('click', () => accept(true));
+  $('safety').addEventListener('keydown', e => { if (e.key === 'Escape') showNotice(false); });
+  $('workbench').addEventListener('change', e => send({op: 'set', key: 'workbench', value: e.target.checked ? 'on' : 'off'}));
+  // (a new AI changes whether images can be sent: the helper answers with a snapshot)
+  for (const key of ['backend', 'model'])
+    $(key).addEventListener('change', e => send({op: 'set', key, value: e.target.value.trim()}));
+
+  window.gragent = {receive, focus: () => $('prompt').focus()};
+  if (!native) poll();
+  send({op: 'ready', languages: navigator.languages || [navigator.language]});
+  $('prompt').focus();
+})();
+</script>
+</body>
+</html>

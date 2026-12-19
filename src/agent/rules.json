@@ -1,0 +1,51 @@
+{
+  "backends": ["claude", "opencode", "agy", "codex", "ollama", "api", "openrouter", "lmstudio", "llamacpp", "strata", "command"],
+  "servers": {
+    "openrouter": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"},
+    "lmstudio": {"base_url": "http://127.0.0.1:1234/v1"},
+    "llamacpp": {"base_url": "http://127.0.0.1:8080/v1"},
+    "strata": {"base_url": "http://127.0.0.1:8080/v1"}
+  },
+  "confirm_backends": {
+    "agy": "agy cannot be fully restricted here: it keeps its own tools (files, commands, browser). gr.agent asks it not to use them and stops the request if it does, but that was not verified."
+  },
+  "targets": ["auto", "subpatch", "abstraction"],
+  "risky": {
+    "read": ["dir"],
+    "write": ["rec.file~", "batch.rec~"],
+    "network": ["netsend", "netreceive", "netclient", "netserver", "udpsend", "udpreceive", "tcpclient", "tcpserver",
+                "tcpsend", "tcpreceive", "osc.send", "osc.receive", "pdlink", "pdlink~", "gr.webview", "webview"],
+    "pd": ["declare", "pdcontrol", "sender", "message", "canvas.setname", "gr.agent"],
+    "programs": ["shell", "command", "popen", "system", "sys_gui", "py", "py4pd", "py4", "pyext", "python", "lua", "luax",
+                 "pdlua", "openfile"]
+  },
+  "file_reading": ["glob", "stat", "isfile", "isdirectory", "size", "split", "splitpath", "splitext", "splitname", "join",
+                   "normalize", "isabsolute", "which", "cwd", "patchpath"],
+  "reserved_names": "adc~ array bang bendin biquad~ block~ bng bp~ bytes catch~ change clip clip~ clone cos~ cpole~ cputime ctlin ctlout czero~ dac~ declare delay delread~ delwrite~ div env~ exp exp~ expr expr~ file float floatatom fft~ framp~ ftom hip~ hradio hsl ifft~ inlet int key keyname keyup line line~ list loadbang log lop~ max metro midiin midiout min mod moses mtof namecanvas nbx netreceive netsend noise~ notein noteout openpanel osc~ outlet pack pgmin phasor~ pipe poly pow print r random readsf~ receive rfft~ route samphold~ samplerate~ savepanel select send sig~ snapshot~ soundfiler spigot sqrt stripnote struct swap symbol table tabplay~ tabread tabread~ tabwrite text textfile tgl threshold~ throw~ timer toggle touchin trace trigger unpack until value vcf~ vline~ vradio vsl vu vd~ writesf~ wrap pd s t f i sel b",
+  "commands": [
+    ["/help", "list the commands"],
+    ["/new", "start a new conversation (also /clear)"],
+    ["/sessions", "list the conversations of this patch"],
+    ["/resume N", "go back to conversation N"],
+    ["/backend [name]", "show or choose the AI: claude, opencode, agy, codex, ollama, api, openrouter, lmstudio, llamacpp, strata, command, or a server of config.json (also /agent)"],
+    ["/model [name|N|default]", "show or choose the model"],
+    ["/models [filter]", "list the models of the current AI"],
+    ["/target auto|subpatch|abstraction", "what to create"],
+    ["/lang auto|<language>", "language of replies and help"],
+    ["/workbench [on|off]", "make a workbench (controls, muted output, guide) around what is created"],
+    ["/libs [default|vanilla|gramsci|else|+name|-name]", "show or choose the object libraries the AI may use"],
+    ["/explain [selection|pd <name>|off] [beginner|intermediate|advanced] [question]", "explain the patch with balloons and point out errors (also /teachme)"],
+    ["/fix [number|all]", "apply a correction proposed by /explain (without a number: list them)"],
+    ["/open", "open the object of this conversation in Pure Data"],
+    ["/undo", "revert the last change to the patch"],
+    ["/apply", "create (or activate) a patch that waits for your permission"],
+    ["/discard", "forget the patch that waits for your permission"],
+    ["/security [ask|disarm|allow|permit <kind>|forbid <kind>]", "show or tighten what risky patches may do (loosen it in the window)"],
+    ["/preferences", "open the settings in the window (also /settings)"],
+    ["/stop", "cancel the running request"],
+    ["/status", "show the current settings"],
+    ["/safety [language|accept]", "show the safety notice, in another language if available"],
+    ["/send", "send the request that waited for the safety notice"],
+    ["/trust <ai>", "allow an AI that cannot be fully restricted (agy)"]
+  ]
+}

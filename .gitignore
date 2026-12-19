@@ -1,0 +1,29 @@
+.DS_Store
+*.o
+
+# binaries built by `make` (dist/ only keeps help files, examples and assets)
+dist/*.zip
+dist/*.tar.gz
+dist/gramsci/gr.*.d_*
+dist/gramsci/gr.*.l_*
+dist/gramsci/gr.*.m_*
+dist/gramsci/webview_host
+dist/gramsci/webview_host.l_*
+dist/gramsci/gr_agent_host
+dist/gramsci/gr_agent_host.exe
+dist/gramsci/gr_server_host
+dist/gramsci/gr_server_host.l_amd64
+# copied from src/agent/ by make
+dist/gramsci/gr_agent/
+build/
+# extensoes antigas
+dist/gramsci/*.pd_darwin
+dist/gramsci/*.pd_linux
+dist/gramsci/*.dll
+
+# WebView2 SDK downloaded by tools/get_webview2.py
+src/third_party/webview2/
+dist/gramsci/webview_host.exe
+
+# deleted files still in use on FUSE volumes (ntfs-3g)
+.fuse_hidden*

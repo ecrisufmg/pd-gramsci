@@ -1,0 +1,723 @@
+# Object catalog: categories, summaries and aliases.
+languages = ["en", "pt-BR"]
+
+[[category]]
+id = "controls"
+title = { en = "Controls", pt-BR = "Controles" }
+description = { en = "Sliders, knobs, buttons and menus.", pt-BR = "Sliders, botões giratórios, botões e menus." }
+
+[[category.object]]
+name = "gr.slider"
+en = "slider or fader: linear, logarithmic or dB, with eased ramps."
+pt-BR = "slider ou fader: linear, logarítmico ou em dB, com rampas suavizadas."
+
+[[category.object]]
+name = "gr.rslider"
+en = "range slider with two handles (low and high)."
+pt-BR = "slider de faixa com duas alças (mínimo e máximo)."
+
+[[category.object]]
+name = "gr.knob"
+en = "rotary knob in several styles, with label, value and unit."
+pt-BR = "botão giratório em vários estilos, com rótulo, valor e unidade."
+
+[[category.object]]
+name = "gr.numbox"
+en = "number box: drag, per-digit precision with Shift, or type (alias gr.f)."
+pt-BR = "caixa numérica: arraste, precisão por dígito com Shift ou digite (atalho gr.f)."
+aliases = ["gr.f"]
+
+[[category.object]]
+name = "gr.button"
+en = "momentary or toggle button with text and/or icon."
+pt-BR = "botão momentâneo ou alternante, com texto e/ou ícone."
+
+[[category.object]]
+name = "gr.toggle"
+en = "toggle switch or multi-position slide selector (alias gr.tgl)."
+pt-BR = "chave liga/desliga ou seletor deslizante de várias posições (alias gr.tgl)."
+aliases = ["gr.tgl"]
+
+[[category.object]]
+name = "gr.tab"
+en = "segmented control (tab bar) with optional icons."
+pt-BR = "controle segmentado (barra de abas) com ícones opcionais."
+
+[[category.object]]
+name = "gr.ddmenu"
+en = "dropdown menu with icons, separators and folder listing."
+pt-BR = "menu suspenso com ícones, separadores e listagem de pasta."
+
+[[category.object]]
+name = "gr.piano"
+en = "on-screen piano keyboard: plays and displays notes."
+pt-BR = "teclado de piano na tela: toca e mostra notas."
+
+[[category.object]]
+name = "gr.colorpicker"
+en = "color picker with RGB, hex and HSV outputs."
+pt-BR = "seletor de cor com saídas RGB, hex e HSV."
+
+[[category]]
+id = "editors"
+title = { en = "Editors & presets", pt-BR = "Editores e presets" }
+description = { en = "Grids, curves, interpolation and state.", pt-BR = "Grades, curvas, interpolação e estado." }
+
+[[category.object]]
+name = "gr.seq"
+en = "step sequencer grid with a playback cursor."
+pt-BR = "grade de sequenciador por passos com cursor de reprodução."
+
+[[category.object]]
+name = "gr.mtx_ctl"
+en = "matrix of cells to click, set and read."
+pt-BR = "matriz de células para clicar, definir e ler."
+
+[[category.object]]
+name = "gr.multislider"
+en = "many bars at once: paint, ramp, smooth, step cursor, history and arrays."
+pt-BR = "muitas barras de uma vez: desenhar, rampas, suavizar, cursor, histórico e arrays."
+
+[[category.object]]
+name = "gr.filter_ctl"
+en = "filter editor: cascaded biquads on a response graph, for [biquad~]."
+pt-BR = "editor de filtros: biquads em cascata sobre o gráfico de resposta, para [biquad~]."
+
+[[category.object]]
+name = "gr.eq~"
+en = "click-free multichannel dynamic EQ & filter cascade (GUI + commands, up to 24 bands, 2-8 poles)."
+pt-BR = "equalizador e cascata de filtros dinâmico multicanal sem clicks (GUI + comandos, até 24 bandas, 2-8 polos)."
+
+[[category.object]]
+name = "gr.nodes"
+en = "interpolation space: nodes with zones of influence give weights."
+pt-BR = "espaço de interpolação: nós com zonas de influência geram pesos."
+
+[[category.object]]
+name = "gr.preset"
+en = "presets: stores and recalls the state of the gr.* objects, as tiles or a named list."
+pt-BR = "presets: guarda e recupera o estado dos objetos gr.*, em blocos ou lista nomeada."
+
+[[category]]
+id = "interface"
+title = { en = "Text & layout", pt-BR = "Texto e layout" }
+description = { en = "Labels, drawings, panels and settings.", pt-BR = "Rótulos, desenhos, painéis e configurações." }
+
+[[category.object]]
+name = "gr.text"
+en = "text label with formatting, colors and clickable links."
+pt-BR = "rótulo de texto com formatação, cores e links clicáveis."
+
+[[category.object]]
+name = "gr.svg"
+en = "vector drawing from an SVG file, with a link or a value on click."
+pt-BR = "desenho vetorial de um arquivo SVG, com link ou valor ao clicar."
+
+[[category.object]]
+name = "gr.panel"
+en = "themed background with a border for each side and a title."
+pt-BR = "fundo com tema, borda por lado e título."
+
+[[category.object]]
+name = "gr.config"
+en = "settings of all objects (alias gr.amsci): themes, colors, paths, config, gr.agent preferences."
+pt-BR = "configurações de todos os objetos (apelido gr.amsci): temas, cores, caminhos."
+aliases = ["gr.amsci"]
+
+[[category.object]]
+name = "gr.ctl"
+en = "control panel of described messages and controls (toggle, slider, range slider, number, bang, radio, menu, list), with tabs, dividers and a grid of blocks."
+pt-BR = "painel de controle com mensagens e controles descritos (toggle, slider, rslider, número, bang, radio, menu, lista), abas, divisores e grade de blocos."
+
+[[category.object]]
+name = "gr.radio"
+en = "one choice among labelled options, in a row or a column."
+pt-BR = "uma escolha entre opções rotuladas, em linha ou coluna."
+
+[[category.object]]
+name = "gr.checkbox"
+en = "multi-selection checkboxes with labels, in a row or a column."
+pt-BR = "caixas de seleção múltipla com rótulos, em linha ou coluna."
+
+[[category.object]]
+name = "gr.prop"
+en = "view and change the properties of the object connected to its outlet, one at a time or all at once."
+pt-BR = "vê e altera as propriedades do objeto ligado à sua saída, uma de cada vez ou todas num painel."
+
+[[category.object]]
+name = "gr.message"
+en = "clickable message box, editable in run mode (alias gr.m)."
+pt-BR = "caixa de mensagem clicável, editável em modo de execução (atalho gr.m)."
+aliases = ["gr.m"]
+
+[[category.object]]
+name = "gr.list"
+en = "resizable list box compatible with Pure Data Vanilla's list box, with individual number dragging, themes and gr.osc.control interconnection (alias gr.l)."
+pt-BR = "caixa de lista redimensionável compatível com a do Pure Data Vanilla, com arraste de números, temas e interconexão com gr.osc.control (atalho gr.l)."
+aliases = ["gr.l"]
+
+[[category.object]]
+name = "gr.webview"
+en = "web page (p5.js, three.js, HTML) inside the patch."
+pt-BR = "página web (p5.js, three.js, HTML) dentro do patch."
+
+[[category]]
+id = "time"
+title = { en = "Time & transport", pt-BR = "Tempo e transporte" }
+description = { en = "Clocks, transports and cues.", pt-BR = "Relógios, transportes e deixas." }
+
+[[category.object]]
+name = "gr.clock"
+en = "transport clock with play, pause, stop and editable time."
+pt-BR = "relógio de transporte com play, pause, stop e tempo editável."
+
+[[category.object]]
+name = "gr.play_ctl"
+en = "player transport: play/pause, stop, position and times."
+pt-BR = "transporte de reprodução: play/pause, stop, posição e tempos."
+
+[[category.object]]
+name = "gr.rec_ctl"
+en = "recorder transport: record/pause, stop and times (controls only)."
+pt-BR = "transporte de gravação: gravar/pausar, parar e tempos (só controles)."
+
+[[category.object]]
+name = "gr.cue"
+en = "YAML cue sequencer: view, trigger and edit upcoming events, ramps, delays and targets."
+pt-BR = "sequenciador de deixas em YAML: ver, disparar e editar eventos, rampas, atrasos e destinos."
+
+[[category]]
+id = "io"
+title = { en = "Audio I/O & routing", pt-BR = "Entrada, saída e roteamento" }
+description = { en = "Sound card, gain, meters and buses.", pt-BR = "Placa de som, ganho, medidores e barramentos." }
+
+[[category.object]]
+name = "gr.adc~"
+en = "sound card inputs as mixer strips with meters, mute, solo and DSP switch."
+pt-BR = "entradas da placa como canais de mixer, com medidores, mute, solo e chave do DSP."
+
+[[category.object]]
+name = "gr.dac~"
+en = "sound card outputs as mixer strips with meters, a general gain slider and DSP switch."
+pt-BR = "saídas da placa como canais de mixer, com medidores, ganho geral e chave do DSP."
+
+[[category.object]]
+name = "gr.gain~"
+en = "one or more gain faders or knobs, with dB ruler, +12 dB, VU and individual or multichannel routing (alias gr.g~)."
+pt-BR = "um ou mais faders ou knobs de ganho, com escala em dB, +12 dB, VU e roteamento individual ou multicanal (apelido gr.g~)."
+aliases = ["gr.g~"]
+
+[[category.object]]
+name = "gr.vu"
+en = "level meter in dB for one or more channels, with dB scale."
+pt-BR = "medidor de nível em dB para um ou mais canais."
+
+[[category.object]]
+name = "gr.patchbay~"
+en = "signal routing matrix with per-connection fade in and fade out."
+pt-BR = "matriz de roteamento com fade de entrada e saída por conexão."
+
+[[category.object]]
+name = "gr.bus~"
+en = "unified multichannel router and mixer (@side in|out, @ins N, @split 1, per-channel gain/mute/solo; aliases gr.mco~, gr.mci~)."
+pt-BR = "roteador e mixer multicanal (@side in|out, @ins N, @split 1, ganho/mute/solo por canal)."
+aliases = ["gr.mci~", "gr.mco~"]
+
+[[category.object]]
+name = "gr.send~"
+en = "wireless N-to-M multichannel audio routing through named buses."
+pt-BR = "roteamento de áudio multicanal N para M, sem cabos, por barramentos nomeados."
+aliases = ["gr.s~", "gr.r~", "gr.receive~"]
+
+[[category]]
+id = "buffers"
+title = { en = "Buffers, files & video", pt-BR = "Buffers, arquivos e vídeo" }
+description = { en = "Recording and playback.", pt-BR = "Gravação e reprodução." }
+
+[[category.object]]
+name = "gr.buf~"
+en = "multichannel audio buffer: waveform, load, record, play, select."
+pt-BR = "buffer de áudio multicanal: forma de onda, carregar, gravar, tocar, selecionar."
+
+[[category.object]]
+name = "gr.play~"
+en = "plays a named buffer (gr.buf~ or Pure Data arrays); several players on one buffer."
+pt-BR = "toca um buffer nomeado (gr.buf~ ou arrays do Pure Data); vários tocadores por buffer."
+
+[[category.object]]
+name = "gr.rec~"
+en = "records into a named buffer or straight to a WAV file on disk."
+pt-BR = "grava num buffer nomeado ou direto em WAV no disco."
+
+[[category.object]]
+name = "gr.diskrec~"
+en = "records many channels straight to a sound file: its inlets and, optionally, the sound card and everything the patch plays."
+pt-BR = "grava muitos canais direto em disco: as entradas e, se quiser, a placa e tudo o que o patch toca."
+
+[[category.object]]
+name = "gr.playlist~"
+en = "multi-clip sample player with waveforms and loop ranges."
+pt-BR = "tocador de vários clipes com formas de onda e laços."
+
+[[category.object]]
+name = "gr.movie~"
+en = "movie player with multichannel audio."
+pt-BR = "tocador de vídeo com áudio multicanal."
+
+[[category]]
+id = "analysis"
+title = { en = "Analysis & display", pt-BR = "Análise e visualização" }
+description = { en = "Seeing sound and data.", pt-BR = "Ver som e dados." }
+
+[[category.object]]
+name = "gr.soundview~"
+en = "waveform envelope of incoming audio, with level meter."
+pt-BR = "envelope da forma de onda do áudio de entrada, com medidor."
+
+[[category.object]]
+name = "gr.sonogram~"
+en = "spectrogram of incoming audio."
+pt-BR = "espectrograma do áudio de entrada."
+
+[[category.object]]
+name = "gr.radar"
+en = "polar radar for directional detections, events and angular lobes."
+pt-BR = "radar polar para detecções direcionais, eventos e lóbulos angulares."
+
+[[category]]
+id = "synthesis"
+title = { en = "Synthesis & processing", pt-BR = "Síntese e processamento" }
+description = { en = "Oscillators, grains, sustain and pitch.", pt-BR = "Osciladores, grãos, sustentação e altura." }
+
+[[category.object]]
+name = "gr.oscil"
+en = "modulation oscillator that sends numbers; no graphical interface."
+pt-BR = "oscilador de modulação que envia números; sem interface gráfica."
+
+[[category.object]]
+name = "gr.oscil~"
+en = "modulation oscillator that computes a signal; no graphical interface."
+pt-BR = "oscilador de modulação em sinal; sem interface gráfica."
+
+[[category.object]]
+name = "gr.line"
+en = "control-rate ramp generator with easing curves; no graphical interface."
+pt-BR = "gerador de rampa em controle com curvas de easing; sem interface gráfica."
+
+[[category.object]]
+name = "gr.line~"
+en = "signal-rate ramp generator with easing curves; no graphical interface."
+pt-BR = "gerador de rampa em sinal com curvas de easing; sem interface gráfica."
+
+[[category.object]]
+name = "gr.bufgrain~"
+en = "granular synthesis from a buffer: grains with their own position, rate, level, pan and envelope; messages or automatic."
+pt-BR = "síntese granular a partir de um buffer, com posição, velocidade, nível, pan e envelope por grão."
+
+[[category.object]]
+name = "gr.sustain~"
+en = "holds a region of a buffer with overlapping grains in pairs: freeze points, grdur/overlap, ms jitter, scan, pitch and constant-power windows."
+pt-BR = "sustenta uma região de um buffer com pares de grãos sobrepostos."
+
+[[category.object]]
+name = "gr.shift~"
+en = "pitch shifter: delay line, WSOLA or phase vocoder (formants kept or moved), any number of channels."
+pt-BR = "transpositor: linha de atraso, WSOLA ou phase vocoder, qualquer número de canais."
+
+[[category.object]]
+name = "gr.spec.partials.delay~"
+en = "the same in stereo: partials scattered in time and across the stereo field."
+pt-BR = "espalha os parciais de um som no tempo e no campo estéreo."
+
+[[category]]
+id = "physical"
+title = { en = "Physical modeling", pt-BR = "Modelagem física" }
+description = { en = "Exciters, resonators, bodies and junctions.", pt-BR = "Excitadores, ressonadores, corpos e junções." }
+
+[[category.object]]
+name = "gr.phys.exc~"
+en = "unified open-loop exciter (mallet, pluck, bow, blow, reed, brass, rain) with lazy two-slot crossfade."
+pt-BR = "excitador unificado em malha aberta (baqueta, plectro, arco, sopro, palheta, metais, chuva) com crossfade de dois slots."
+
+[[category.object]]
+name = "gr.phys.exc.mallet~"
+en = "mallet and impact exciter, from felt to wood to metal (alias gr.phys.mallet~)."
+pt-BR = "excitador de baqueta e impacto, do feltro à madeira e ao metal (alias gr.phys.mallet~)."
+aliases = ["gr.phys.mallet~"]
+
+[[category.object]]
+name = "gr.phys.exc.pluck~"
+en = "plectrum excitation: short displacement pulses with brightness filtering (alias gr.phys.pluck~)."
+pt-BR = "excitação por plectro: pulsos curtos de deslocamento com filtro de brilho (alias gr.phys.pluck~)."
+aliases = ["gr.phys.pluck~"]
+
+[[category.object]]
+name = "gr.phys.exc.grain~"
+en = "stochastic physical grain and impulse exciter."
+pt-BR = "excitador estocástico de grãos e impulsos físicos."
+
+[[category.object]]
+name = "gr.phys.exc.noise~"
+en = "filtered breath and turbulence noise exciter."
+pt-BR = "excitador de ruído filtrado de sopro e turbulência."
+
+[[category.object]]
+name = "gr.phys.gen~"
+en = "unified self-oscillating generator (jet, reed, freereed, lip, vocal) with lazy two-slot crossfade over physical link."
+pt-BR = "gerador autoexcitado unificado (jato, palheta, palheta livre, lábio, vocal) com crossfade de dois slots via cabo físico."
+
+[[category.object]]
+name = "gr.phys.gen.jet~"
+en = "flute air jet generator patched into a bore or resonator (alias gr.phys.jet~)."
+pt-BR = "gerador de jato de ar da flauta ligado a um tubo ou ressonador (alias gr.phys.jet~)."
+aliases = ["gr.phys.jet~"]
+
+[[category.object]]
+name = "gr.phys.gen.reed~"
+en = "single and double reed generator over physical link."
+pt-BR = "gerador de palheta simples e dupla via cabo físico."
+
+[[category.object]]
+name = "gr.phys.gen.freereed~"
+en = "free-reed generator over physical link."
+pt-BR = "gerador de palheta livre via cabo físico."
+
+[[category.object]]
+name = "gr.phys.gen.lip~"
+en = "brass lip-valve generator over physical link."
+pt-BR = "gerador labial para metais via cabo físico."
+
+[[category.object]]
+name = "gr.phys.gen.vocal~"
+en = "glottal vocal-fold generator over physical link."
+pt-BR = "gerador glótico de pregas vocais via cabo físico."
+
+[[category.object]]
+name = "gr.phys.med~"
+en = "unified mechanical mediator (bow, hammer, plectrum, contact) with lazy two-slot crossfade."
+pt-BR = "mediador mecânico unificado (arco, martelo, plectro, contato) com crossfade de dois slots."
+
+[[category.object]]
+name = "gr.phys.med.bow~"
+en = "stick-slip friction mediator with signal control of bow velocity and pressure (alias gr.phys.bow~)."
+pt-BR = "mediador de atrito (arco) com velocidade e pressão controladas por sinal (alias gr.phys.bow~)."
+aliases = ["gr.phys.bow~"]
+
+[[category.object]]
+name = "gr.phys.med.hammer~"
+en = "hysteretic nonlinear felt hammer mediator."
+pt-BR = "mediador de martelo de feltro não linear histerético."
+
+[[category.object]]
+name = "gr.phys.med.plectrum~"
+en = "bilateral plectrum mediator with breaking force."
+pt-BR = "mediador plectro bilateral com força de ruptura."
+
+[[category.object]]
+name = "gr.phys.med.contact~"
+en = "unilateral barrier and fingerboard contact mediator."
+pt-BR = "mediador de contato unilateral (barreira e espelho)."
+
+[[category.object]]
+name = "gr.phys.tx.pickup~"
+en = "magnetic and piezo pickup transducer."
+pt-BR = "transdutor captador magnético e piezoelétrico."
+
+[[category.object]]
+name = "gr.phys.tx.driver~"
+en = "electromechanical actuator driver transducer."
+pt-BR = "transdutor atuador eletromecânico."
+
+[[category.object]]
+name = "gr.phys.prim~"
+en = "unified discrete primitive (mass, spring, damper) with lazy two-slot crossfade."
+pt-BR = "primitivo discreto unificado (massa, mola, amortecedor) com crossfade de dois slots."
+
+[[category.object]]
+name = "gr.phys.prim.mass~"
+en = "discrete point mass primitive."
+pt-BR = "primitivo discreto de massa pontual."
+
+[[category.object]]
+name = "gr.phys.prim.spring~"
+en = "linear, stiffening and softening spring primitive."
+pt-BR = "primitivo discreto de mola linear, endurecedora ou amolecedora."
+
+[[category.object]]
+name = "gr.phys.prim.damper~"
+en = "viscous damper resistance primitive."
+pt-BR = "primitivo discreto de amortecedor viscoso."
+
+[[category.object]]
+name = "gr.phys.res~"
+en = "unified physical resonator (string, bar, bore, plate, modal, cavity, fdn) with lazy two-slot crossfade."
+pt-BR = "ressonador físico unificado (corda, barra, tubo, placa, modal, cavidade, fdn) com crossfade de dois slots."
+
+[[category.object]]
+name = "gr.phys.res.string~"
+en = "dispersive string waveguide, with an optional coupled bow (alias gr.phys.string~)."
+pt-BR = "corda dispersiva em guia de ondas, com arco acoplado opcional (alias gr.phys.string~)."
+aliases = ["gr.phys.string~"]
+
+[[category.object]]
+name = "gr.phys.res.bore~"
+en = "multi-segment acoustic tube with wind modes and toneholes (alias gr.phys.bore~)."
+pt-BR = "tubo acústico de vários segmentos, com modos de sopro e orifícios (alias gr.phys.bore~)."
+aliases = ["gr.phys.bore~"]
+
+[[category.object]]
+name = "gr.phys.res.bar~"
+en = "modal metal bars and tubes for chimes and metallophones (alias gr.phys.tube~)."
+pt-BR = "barras e tubos metálicos modais para carrilhões e metalofones (alias gr.phys.tube~)."
+aliases = ["gr.phys.tube~"]
+
+[[category.object]]
+name = "gr.phys.res.plate~"
+en = "modal plates, membranes, bowls and bells (alias gr.phys.plate~)."
+pt-BR = "placas, membranas, tigelas e sinos por síntese modal (alias gr.phys.plate~)."
+aliases = ["gr.phys.plate~"]
+
+[[category.object]]
+name = "gr.phys.res.modal~"
+en = "plates and membranes of any shape, measured in metres (alias gr.phys.modal~)."
+pt-BR = "placas e membranas de qualquer forma, medidas em metros (alias gr.phys.modal~)."
+aliases = ["gr.phys.modal~"]
+
+[[category.object]]
+name = "gr.phys.res.cavity~"
+en = "Helmholtz and enclosure cavity resonator."
+pt-BR = "ressonador de cavidade (Helmholtz e caixa)."
+
+[[category.object]]
+name = "gr.phys.res.spring~"
+en = "helical metal spring resonator and spring reverb tank, struck directly or fed with audio."
+pt-BR = "ressonador de mola helicoidal metálica e tanque de reverb de mola, excitado diretamente ou com áudio."
+
+[[category.object]]
+name = "gr.phys.res.fdn~"
+en = "resonant body (soundbox, soundboard, enclosure) made with a feedback delay network (alias gr.phys.fdnbody~)."
+pt-BR = "corpo ressonante (caixa, tampo, recinto) feito com rede de atrasos realimentada (alias gr.phys.fdnbody~)."
+aliases = ["gr.phys.fdnbody~"]
+
+[[category.object]]
+name = "gr.phys.cpl.bridge~"
+en = "impedance coupling bridge stage: transmitted and reflected waves (alias gr.phys.couple~)."
+pt-BR = "cavalete acoplador de impedâncias: ondas transmitidas e refletidas (alias gr.phys.couple~)."
+aliases = ["gr.phys.couple~"]
+
+[[category.object]]
+name = "gr.phys.cpl.junction~"
+en = "two-port scattering junction between tubes of different impedance (alias gr.phys.junction~)."
+pt-BR = "junção de espalhamento entre tubos de impedâncias diferentes (alias gr.phys.junction~)."
+aliases = ["gr.phys.junction~"]
+
+[[category.object]]
+name = "gr.phys.cpl.sympathetic~"
+en = "reactive and resistive sympathetic coupler."
+pt-BR = "acoplador simpático reativo e resistivo."
+
+[[category.object]]
+name = "gr.phys.shp.formant~"
+en = "vocal and body formant shaper filter bank."
+pt-BR = "modelador de formantes vocais e de corpo."
+
+[[category.object]]
+name = "gr.phys.shp.env~"
+en = "physical envelope shaper."
+pt-BR = "modelador de envelope físico."
+
+[[category.object]]
+name = "gr.phys.ctl.tonehole~"
+en = "shunt tonehole control element."
+pt-BR = "elemento de controle de furo lateral (shunt)."
+
+[[category.object]]
+name = "gr.phys.ctl.valve~"
+en = "leaky valve and register control element."
+pt-BR = "elemento de controle de válvula e registro."
+
+[[category.object]]
+name = "gr.phys.acc.mute~"
+en = "bridge and resonator mute accessory."
+pt-BR = "acessório de surdina para cavalete e ressonador."
+
+[[category.object]]
+name = "gr.phys.acc.damper~"
+en = "dynamic felt damper accessory for note-off and sustain pedal."
+pt-BR = "acessório de abafador dinâmico de feltro para note-off e pedal de sustain."
+
+[[category.object]]
+name = "gr.phys.acc.prep~"
+en = "prepared-string and rattle preparation accessory."
+pt-BR = "acessório de preparação pontual e zumbido."
+
+[[category.object]]
+name = "gr.phys.rad~"
+en = "acoustic radiation and directivity filter with lazy two-slot crossfade."
+pt-BR = "filtro de irradiação e diretividade acústica com crossfade de dois slots."
+
+[[category.object]]
+name = "gr.phys.bowed~"
+en = "coupled bowed-string model (Helmholtz motion, subharmonics, raucous sounds)."
+pt-BR = "modelo acoplado de corda friccionada (movimento de Helmholtz, sub-harmônicos, ruídos)."
+
+[[category.object]]
+name = "gr.phys.reed~"
+en = "reed woodwinds: clarinets, oboes, bassoons and saxophones."
+pt-BR = "madeiras de palheta: clarinetes, oboés, fagotes e saxofones."
+
+[[category.object]]
+name = "gr.phys.flute~"
+en = "flutes and flue pipes: an air jet striking an edge."
+pt-BR = "flautas e tubos de órgão: jato de ar contra uma aresta."
+
+[[category.object]]
+name = "gr.phys.freereed~"
+en = "free reeds: accordion, bandoneon, harmonica, harmonium, melodica."
+pt-BR = "palhetas livres: acordeão, bandoneon, gaita, harmônio, escaleta."
+
+[[category]]
+id = "spatial"
+title = { en = "Spatialization", pt-BR = "Espacialização" }
+description = { en = "Panning and loudspeaker setups.", pt-BR = "Panorama e arranjos de alto-falantes." }
+
+[[category.object]]
+name = "gr.spat.2d"
+en = "2D planar panner (alias gr.pan2d_ctl): sources and speakers, positions and gains."
+pt-BR = "panoramizador plano: fontes e alto-falantes, posições e ganhos."
+aliases = ["gr.pan2d_ctl"]
+
+[[category.object]]
+name = "gr.spat.3d"
+en = "3D spherical spatializer: multiple sources with elevation, trails and 3D DBAP/VBAP."
+pt-BR = "espacializador esférico 3D, várias fontes com elevação e DBAP/VBAP."
+
+[[category.object]]
+name = "gr.spat.speakers"
+en = "3D spherical loudspeaker arrangement editor (real and imaginary speakers)."
+pt-BR = "editor de arranjo esférico de alto-falantes (reais e imaginários)."
+
+[[category.object]]
+name = "gr.spat.pan~"
+en = "VBAP / DBAP engine: multichannel sources to loudspeaker signals, with sub/bass management; no GUI."
+pt-BR = "motor VBAP / DBAP de fontes multicanal para alto-falantes, com sub/bass management."
+
+[[category.object]]
+name = "gr.spat.phys"
+en = "bodies moving and colliding in a sphere or a box: positions for the encoder and timed impacts for gr.phys.*."
+pt-BR = "corpos que se movem e colidem numa esfera ou caixa: posições e impactos."
+
+[[category]]
+id = "ambisonics"
+title = { en = "Ambisonics", pt-BR = "Ambisonics" }
+description = { en = "Encoding, processing and decoding.", pt-BR = "Codificação, processamento e decodificação." }
+
+[[category.object]]
+name = "gr.amb.enc~"
+en = "Higher-Order Ambisonics encoder (mono or multichannel, control or signal); no GUI."
+pt-BR = "codificador Ambisonics de ordem alta."
+
+[[category.object]]
+name = "gr.amb.dec~"
+en = "Ambisonics decoder to loudspeakers (AllRAD, layouts, JSON) and stereo; no GUI."
+pt-BR = "decodificador Ambisonics para alto-falantes (AllRAD) e estéreo."
+
+[[category.object]]
+name = "gr.amb.binaural~"
+en = "binaural Ambisonics decoder for headphones (orders 1..8); no GUI."
+pt-BR = "decodificador binaural para fones (ordens 1 a 8)."
+
+[[category.object]]
+name = "gr.amb.conv~"
+en = "Ambisonics format (ambiX, N3D, MaxN, FuMa) and order conversion; no GUI."
+pt-BR = "conversão de formato (ambiX, N3D, MaxN, FuMa) e de ordem."
+
+[[category.object]]
+name = "gr.amb.rot~"
+en = "Ambisonics scene rotation (yaw, pitch, roll, spin) and mirroring, with expandable 3D view."
+pt-BR = "rotação (yaw, pitch, roll, giro) e espelhamento da cena."
+
+[[category.object]]
+name = "gr.amb.manipulate~"
+en = "Ambisonics scene warping (zoom, squeeze and focus), with expandable warped sphere view."
+pt-BR = "deformação da cena (zoom, compressão e foco)."
+
+[[category.object]]
+name = "gr.amb.mic~"
+en = "virtual microphones in an Ambisonics field (patterns, pairs, rings), with expandable polar plot."
+pt-BR = "microfones virtuais no campo Ambisonics."
+
+[[category.object]]
+name = "gr.amb.tofx~"
+en = "Ambisonics to plain signals (generalized A-format) to apply ordinary effects per channel; no GUI."
+pt-BR = "Ambisonics para sinais comuns (A-format generalizado), para aplicar efeitos."
+
+[[category.object]]
+name = "gr.amb.fromfx~"
+en = "plain signals back to Ambisonics, the exact inverse of toFX~; no GUI."
+pt-BR = "sinais comuns de volta a Ambisonics, inverso exato do tofx~."
+
+[[category.object]]
+name = "gr.amb.fdnreverb~"
+en = "feedback delay network reverb for any number of channels (Ambisonics too), graphical T60 per band, room size, dry/wet and freeze."
+pt-BR = "reverberador FDN para qualquer número de canais, com T60 por banda."
+
+[[category.object]]
+name = "gr.amb.bufgrain~"
+en = "granular synthesis in space: every grain with azimuth, elevation and distance, to Ambisonics or loudspeakers."
+pt-BR = "síntese granular no espaço: cada grão com azimute, elevação e distância."
+
+[[category.object]]
+name = "gr.amb.sustain~"
+en = "Ambisonics sustainer: freezes mono/stereo material in layers with independent spatialization and motion, or holds a bus (@mode bus)."
+pt-BR = "sustentador Ambisonics em camadas com espacialização independente."
+
+[[category.object]]
+name = "gr.amb.spec.partials.delay~"
+en = "spectral scatterer for Ambisonics: finds the partials (FFT or CQT), chops each into grains and throws them around the sphere; disint 0..1."
+pt-BR = "espalha os parciais de um som pela esfera, em grãos."
+
+[[category]]
+id = "osc"
+title = { en = "OSC & network", pt-BR = "OSC e rede" }
+description = { en = "Open Sound Control.", pt-BR = "Open Sound Control." }
+
+[[category.object]]
+name = "gr.osc.send"
+en = "build and send OSC messages: host/port/address picker, typed arguments, broadcast and targets, bundles."
+pt-BR = "monta e envia mensagens OSC."
+
+[[category.object]]
+name = "gr.osc.receive"
+en = "receive OSC on a port: address filter/pattern, picker, follow the monitor selection, values and full message outlets."
+pt-BR = "recebe OSC numa porta, com filtro de endereço."
+
+[[category.object]]
+name = "gr.osc.route"
+en = "route whole OSC addresses to N slots (per-slot picker and outlet), from a port or from a receive."
+pt-BR = "roteia endereços OSC inteiros para N saídas."
+
+[[category.object]]
+name = "gr.osc.monitor"
+en = "discover what is arriving: addresses, types, count, min..max, plot and cartesian/polar views; selection shared with the other objects."
+pt-BR = "descobre o que está chegando: endereços, tipos, faixas e gráficos."
+
+[[category.object]]
+name = "gr.osc.control"
+en = "control and observe the interface objects of a patch over OSC, with an address for each one."
+pt-BR = "controla e acompanha por OSC os objetos de interface do patch, cada um com seu endereço."
+
+[[category.object]]
+name = "gr.net.server"
+en = "serve a web page with controls that mirror the patch, and bridge it over WebSocket."
+pt-BR = "serve uma página web com controles que espelham o patch e faz a ponte por WebSocket."
+
+[[category]]
+id = "ai"
+title = { en = "AI", pt-BR = "IA" }
+description = { en = "Patching with agents.", pt-BR = "Patching com agentes." }
+
+[[category.object]]
+name = "gr.agent"
+en = "integration of AI agents as an object, able to explain, fix and generate abstractions and subpatches. Works with local AIs and with various services sold by big tech companies."
+pt-BR = "integração de agentes IA como objeto, com capacidades de explicação, correção e geração de abstrações e subpatches. Funciona com IAs locais e com serviços diversos comercializados por bigtechs."
