@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>sound made in JavaScript</title>
+<style>
+  body { margin: 0; background: #2e3440; color: #eceff4; font: 13px sans-serif; padding: 10px 14px; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  p { margin: 2px 0 8px; color: #aeb6c6; }
+  canvas { display: block; background: #242933; }
+  pre { margin: 8px 0 0; color: #ebcb8b; font: 11px monospace; }
+</style>
+<h1>JavaScript synthesizes this sound</h1>
+<p>WebAudio oscillators &rarr; [gr.webview @out 2] &rarr; Pure Data. Click to change the note.</p>
+<canvas id="scope" width="392" height="80"></canvas>
+<pre>// ctx.destination goes to Pure Data
+osc.connect(pan).connect(ctx.destination)</pre>
+<script>
+const ctx = new AudioContext();
+const osc = ctx.createOscillator(), lfo = ctx.createOscillator(), depth = ctx.createGain();
+const amp = ctx.createGain(), pan = ctx.createStereoPanner(), scope = ctx.createAnalyser();
+osc.type = 'triangle';
+osc.frequency.value = 220;
+amp.gain.value = 0.25;
+lfo.frequency.value = 0.25;                      // slow left-right motion
+lfo.connect(depth).connect(pan.pan);
+osc.connect(amp).connect(pan).connect(ctx.destination);
+amp.connect(scope);
+osc.start();
+lfo.start();
+ctx.resume();
+const notes = [220, 247.5, 277.2, 330, 371.25, 440];
+let note = 0;
+onmousedown = () => { ctx.resume(); osc.frequency.value = notes[++note % notes.length]; };
+const g = document.getElementById('scope').getContext('2d'), wave = new Float32Array(scope.fftSize);
+(function draw() {
+  scope.getFloatTimeDomainData(wave);
+  g.clearRect(0, 0, 392, 80);
+  g.strokeStyle = '#88c0d0';
+  g.beginPath();
+  for (let x = 0; x < 392; x++) g.lineTo(x, 40 - wave[x * 3] * 130);
+  g.stroke();
+  requestAnimationFrame(draw);
+})();
+</script>

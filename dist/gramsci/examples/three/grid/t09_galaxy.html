@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 8;
+// Spiral galaxy of 6000 points; a pulse every 2 s plays a note; x/y = rotation and brightness of the core.
+const S = GR.stage({z: 9, y: 4});
+const N = 6000, pos = new Float32Array(N * 3), PHR = [];
+for (let i = 0; i < N; i++) { const r = Math.pow(Math.random(), 0.6) * 5, arm = (i % 3) * 2.094, a = r * 1.1 + arm + (Math.random() - 0.5) * 0.5;
+  pos[i*3] = Math.cos(a) * r; pos[i*3+1] = (Math.random() - 0.5) * 0.4 * (1 - r / 5); pos[i*3+2] = Math.sin(a) * r; }
+const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const mat = new THREE.PointsMaterial({size: 0.04}), gal = new THREE.Points(geo, mat); S.scene.add(gal);
+const core = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), new THREE.MeshBasicMaterial({color: 0xffeeaa})); S.scene.add(core);
+const SC = [48, 52, 55, 59, 62, 67, 71]; let prev = 0;
+GR.run(S, (dt, t) => {
+  gal.rotation.y += dt * 0.15; mat.color.copy(GR.color(0, 0.7, 0.7));
+  const c = Math.floor(t / 2); if (c !== prev) { prev = c; GR.hit(SC[c % SC.length], 60); core.scale.setScalar(2); }
+  core.scale.multiplyScalar(0.96); if (core.scale.x < 1) core.scale.setScalar(1);
+  GR.out(0.5 + 0.5 * Math.sin(gal.rotation.y), Math.min(1, core.scale.x - 0.5));
+});
+</script></body></html>

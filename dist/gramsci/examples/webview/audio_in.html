@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>sound processed in JavaScript</title>
+<style>
+  body { margin: 0; background: #2e3440; color: #eceff4; font: 13px sans-serif; padding: 10px 14px; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  p { margin: 2px 0 8px; color: #aeb6c6; }
+  canvas { display: block; background: #242933; margin-bottom: 4px; }
+  pre { margin: 8px 0 0; color: #ebcb8b; font: 11px monospace; }
+</style>
+<h1>JavaScript processes this sound</h1>
+<p id="info">Pure Data &rarr; [gr.webview @in 1] &rarr; WebAudio. Waveform and spectrum in JS.</p>
+<canvas id="scope" width="392" height="44"></canvas>
+<canvas id="spec" width="392" height="44"></canvas>
+<pre>// signal from Pure Data
+pd.audio.input(ctx).connect(analyser)</pre>
+<script>
+if (!window.pd || !pd.audio) {
+  document.getElementById('info').textContent = 'No signal input: create the object with @in 1.';
+} else {
+  const ctx = new AudioContext();
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 2048;
+  pd.audio.input(ctx).connect(analyser);
+  ctx.resume();
+  const wave = new Float32Array(analyser.fftSize), bins = new Uint8Array(analyser.frequencyBinCount);
+  const s = document.getElementById('scope').getContext('2d'), f = document.getElementById('spec').getContext('2d');
+  (function draw() {
+    analyser.getFloatTimeDomainData(wave);
+    analyser.getByteFrequencyData(bins);
+    s.clearRect(0, 0, 392, 44);
+    s.strokeStyle = '#88c0d0';
+    s.beginPath();
+    for (let x = 0; x < 392; x++) s.lineTo(x, 22 - wave[x * 3] * 40);
+    s.stroke();
+    f.clearRect(0, 0, 392, 44);
+    f.fillStyle = '#a3be8c';
+    for (let x = 0; x < 98; x++) f.fillRect(x * 4, 44 - bins[x] / 255 * 44, 3, bins[x] / 255 * 44);
+    requestAnimationFrame(draw);
+  })();
+  setInterval(() => {   // the level measured in JavaScript goes back to the patch
+    analyser.getFloatTimeDomainData(wave);
+    pd.send('level', Math.sqrt(wave.reduce((a, v) => a + v * v, 0) / wave.length));
+  }, 500);
+}
+</script>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 5;
+// Balls bouncing in a 3D box: every bounce on the floor or a wall plays a note; x/y = center of mass.
+const S = GR.stage({z: 9, y: 1.5, fov: 55});
+const B = 3, box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * B, 2 * B, 2 * B)), new THREE.LineBasicMaterial({color: 0x445566})); S.scene.add(box);
+const SC = [60, 62, 64, 67, 69, 72, 74, 76, 79], bs = [];
+function init() { bs.forEach(b => S.scene.remove(b.m)); bs.length = 0;
+  for (let i = 0; i < 9; i++) { const r = 0.2 + Math.random() * 0.2, m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({roughness: 0.35})); S.scene.add(m);
+    bs.push({m, r, p: new THREE.Vector3((Math.random() - .5) * 4, Math.random() * 3, (Math.random() - .5) * 4), v: new THREE.Vector3((Math.random() - .5) * 3, 0, (Math.random() - .5) * 3), n: SC[i], f: 0}); } }
+init(); GR.onReset(init);
+GR.run(S, (dt) => {
+  let cx = 0, cy = 0;
+  bs.forEach((b, i) => {
+    b.v.y -= 9 * dt; b.p.addScaledVector(b.v, dt);
+    const L = B - b.r;
+    if (b.p.y < -L) { b.p.y = -L; if (b.v.y < -0.5) { GR.hit(b.n, 40 + Math.min(80, -b.v.y * 9)); b.f = 1; } b.v.y *= -0.9; }
+    ['x', 'z'].forEach(a => { if (Math.abs(b.p[a]) > L) { b.p[a] = Math.sign(b.p[a]) * L; b.v[a] *= -1; GR.hit(b.n + 7, 50); b.f = 1; } });
+    b.f *= 0.9; b.m.position.copy(b.p); const s = 1 + b.f * 0.3; b.m.scale.set(s, s, s); b.m.material.color.copy(GR.color(i * 28, 0.7, 0.5 + b.f * 0.25));
+    cx += b.p.x; cy += b.p.y;
+  });
+  GR.out(0.5 + cx / bs.length / (2 * B), 0.5 + cy / bs.length / (2 * B));
+});
+</script></body></html>

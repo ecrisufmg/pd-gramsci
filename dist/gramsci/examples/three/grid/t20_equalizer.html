@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 19;
+// 16x16 matrix of bars with a wave sweeping the rows; every step of the sweep plays the note of the column.
+const S = GR.stage({z: 14, y: 8, fov: 50});
+const NX = 16, NZ = 16, im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1, 0.4), new THREE.MeshStandardMaterial({roughness: 0.4}), NX * NZ); S.scene.add(im);
+const d = new THREE.Object3D(), col = new THREE.Color(), SC = [36, 38, 41, 43, 45, 48, 50, 53, 55, 57, 60, 62, 65, 67, 69, 72]; let scan = 0, prev = -1;
+GR.run(S, (dt, t) => {
+  scan = (t * 4) % NX; let mean = 0;
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
+    const h = 0.3 + 1.6 * Math.max(0, Math.sin(i * 0.6 + t * 1.5) * Math.cos(j * 0.5 - t)) + 2.2 * Math.exp(-Math.pow(i - scan, 2) * 0.5) * (0.5 + 0.5 * Math.sin(j * 0.8 + t));
+    d.position.set((i - 7.5) * 0.6, h / 2, (j - 7.5) * 0.6); d.scale.set(1, h, 1); d.updateMatrix(); im.setMatrixAt(i * NZ + j, d.matrix);
+    im.setColorAt(i * NZ + j, col.copy(GR.color(h * 30 + j * 4, 0.7, 0.35 + h * 0.12))); mean += h;
+  }
+  im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; mean /= NX * NZ;
+  const k = Math.floor(scan); if (k !== prev) { prev = k; GR.hit(SC[k], 50 + mean * 25); }
+  GR.out(scan / NX, Math.min(1, mean / 2));
+});
+</script></body></html>

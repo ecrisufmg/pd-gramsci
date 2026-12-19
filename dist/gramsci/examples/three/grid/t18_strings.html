@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 17;
+// Eight strings plucked in turn (round robin); x = string, y = total amplitude.
+const S = GR.stage({z: 9});
+const NS = 8, M = 64, SC = [45, 48, 52, 55, 57, 60, 64, 67], cs = [];
+for (let i = 0; i < NS; i++) {
+  const g = new THREE.BufferGeometry(), p = new Float32Array(M * 3); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const l = new THREE.Line(g, new THREE.LineBasicMaterial()); S.scene.add(l); cs.push({l, g, p, a: 0, mode: 1, y: (i - 3.5) * 0.7});
+}
+let next = 0, idx = 0;
+GR.run(S, (dt, t) => {
+  if (t > next) { next = t + 0.4; const c = cs[idx % NS]; c.a = 1; c.mode = 1 + (idx % 3); GR.hit(SC[idx % NS], 90); idx++; }
+  let tot = 0;
+  cs.forEach((c, i) => { c.a *= Math.exp(-dt * 1.4); const w = 14 + i * 3;
+    for (let k = 0; k < M; k++) { const x = (k / (M - 1) - 0.5) * 8; c.p[k*3] = x; c.p[k*3+1] = c.y + c.a * 0.6 * Math.sin(Math.PI * c.mode * k / (M - 1)) * Math.cos(t * w); c.p[k*3+2] = 0; }
+    c.g.attributes.position.needsUpdate = true; c.l.material.color.copy(GR.color(i * 20, 0.7, 0.4 + c.a * 0.4)); tot += c.a; });
+  GR.out(((idx - 1) % NS) / NS, Math.min(1, tot / 2));
+});
+</script></body></html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 13;
+// 3D rain: every drop that hits the plane plays a note and opens a ring; x/z of the drop = pitch.
+const S = GR.stage({z: 9, y: 5, fov: 55});
+const plane = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshStandardMaterial({color: 0x1a2230, side: THREE.DoubleSide})); plane.rotation.x = -Math.PI / 2; plane.position.y = -2; S.scene.add(plane);
+const dg = new THREE.SphereGeometry(0.07, 8, 6), ds = [], rs = []; let next = 0, last = [0.5, 0.5];
+for (let i = 0; i < 16; i++) { const d = new THREE.Mesh(dg, new THREE.MeshBasicMaterial()); d.visible = false; S.scene.add(d); ds.push({d, on: false, vy: 0});
+  const r = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), new THREE.MeshBasicMaterial({transparent: true, side: THREE.DoubleSide})); r.rotation.x = -Math.PI / 2; r.visible = false; S.scene.add(r); rs.push({r, a: 1}); }
+let ri = 0;
+GR.run(S, (dt, t) => {
+  if (t > next) { next = t + 0.12 + Math.random() * 0.3; const o = ds.find(q => !q.on); if (o) { o.on = true; o.d.visible = true; o.d.position.set((Math.random() - 0.5) * 8, 4, (Math.random() - 0.5) * 8); o.vy = 0; } }
+  ds.forEach(o => { if (!o.on) return; o.vy -= 9 * dt; o.d.position.y += o.vy * dt; o.d.material.color.copy(GR.color(o.d.position.x * 20, 0.7, 0.7));
+    if (o.d.position.y < -2) { o.on = false; o.d.visible = false; const x = o.d.position.x, z = o.d.position.z; GR.hit(60 + Math.round((x / 8 + 0.5) * 24), 60); last = [x / 8 + 0.5, z / 8 + 0.5];
+      const q = rs[ri++ % rs.length]; q.a = 1; q.r.visible = true; q.r.position.set(x, -1.99, z); q.r.scale.setScalar(0.1); q.r.material.color.copy(GR.color(x * 20, 0.7, 0.7)); } });
+  rs.forEach(q => { if (!q.r.visible) return; q.a -= dt * 0.8; q.r.scale.addScalar(dt * 2.5); q.r.material.opacity = Math.max(0, q.a); if (q.a <= 0) q.r.visible = false; });
+  GR.out(last[0], last[1]);
+});
+</script></body></html>

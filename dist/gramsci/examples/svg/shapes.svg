@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Test drawing for gr.svg: one of each element it reads. The ring has no fill, so it takes the theme color. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <rect x="8" y="8" width="52" height="40" fill="#d9480f"/>
+  <circle cx="96" cy="28" r="20" fill="#1d4ed8"/>
+  <ellipse cx="160" cy="28" rx="32" ry="16" fill="#0f766e"/>
+  <polygon points="30,64 56,108 4,108" fill="#c89000"/>
+  <polyline points="64,108 76,64 86,92 96,64 108,108" fill="#7c3aed"/>
+  <path d="M136 64 A22 22 0 1 0 136 108 A22 22 0 1 0 136 64 Z M136 76 A10 10 0 1 0 136 96 A10 10 0 1 0 136 76 Z"/>
+  <g transform="translate(178 86) rotate(45)" fill="#be185d">
+    <rect x="-13" y="-13" width="26" height="26"/>
+  </g>
+</svg>

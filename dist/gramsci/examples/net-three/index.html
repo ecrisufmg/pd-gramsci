@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Three.js 50 Balls -> Clone Physical Modeling + Ambisonics Ord 3</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #101318;
+      color: #e8eaed;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(18, 22, 28, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #e05252;
+    }
+    .dot.ok { background: #38c172; }
+    .controls {
+      pointer-events: auto;
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    button {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(30, 35, 44, 0.9);
+      color: #e8eaed;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(48, 56, 70, 0.95); }
+    button.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    button.alt {
+      background: #0f766e;
+      border-color: #2dd4bf;
+      color: #fff;
+    }
+    button:active { transform: translateY(1px); }
+    .hint {
+      position: fixed;
+      bottom: 8px;
+      left: 12px;
+      right: 12px;
+      font-size: 10.5px;
+      color: rgba(232, 234, 237, 0.72);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="pill">
+      <span class="dot" id="dot"></span>
+      <span id="status">connecting...</span>
+      <span id="count">0/50</span>
+    </div>
+    <div class="controls">
+      <button data-view="3d" class="active">3D</button>
+      <button data-view="top">Top</button>
+      <button data-view="front">Front</button>
+      <button data-view="side">Side</button>
+      <button id="btnMode" class="alt">Props: Random</button>
+      <button id="btnThrow">Throw</button>
+      <button id="btnShake">Shake</button>
+      <button id="btnClear">Clear</button>
+    </div>
+  </div>
+  <div class="hint">Click empty space to throw | Drag ball to move/fling | Shift+drag to orbit camera</div>
+
+  <script src="three.min.js"></script>
+  <script src="listener_head.js"></script>
+  <script>
+    (function () {
+      const dot = document.getElementById('dot');
+      const statusEl = document.getElementById('status');
+      const countEl = document.getElementById('count');
+      const btnMode = document.getElementById('btnMode');
+      const viewButtons = Array.from(document.querySelectorAll('button[data-view]'));
+
+      // ---- Dual Bridge: gr.webview (window.pd) OR gr.net.server (WebSocket)
+      const isWebview = !!(window.pd && typeof window.pd.send === 'function');
+      let ws = null;
+
+      function sendToPd(addr, ...args) {
+        if (isWebview) {
+          window.pd.send(addr, ...args);
+          return;
+        }
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ a: '/' + addr, v: args }));
+        }
+      }
+
+      const MATERIAL_NAMES = ['steel', 'bronze', 'glass', 'wood', 'skin'];
+      const MATERIALS = {
+        steel:  { color: 0x9ab4d4, metalness: 0.88, roughness: 0.20, rest: 0.86 },
+        bronze: { color: 0xd99b43, metalness: 0.82, roughness: 0.26, rest: 0.82 },
+        glass:  { color: 0x67e8f9, metalness: 0.15, roughness: 0.06, rest: 0.90 },
+        wood:   { color: 0xb47244, metalness: 0.04, roughness: 0.75, rest: 0.68 },
+        skin:   { color: 0xf43f5e, metalness: 0.02, roughness: 0.92, rest: 0.92 },
+      };
+
+      const state = {
+        gravity: 1.0,
+        hardness: 1.0,
+        ballRadius: 0.32,
+        material: 'steel',
+        decay: 2.2,
+        propMode: 'random', // 'random' | 'manual'
+      };
+
+      function updateModeBtn() {
+        btnMode.textContent = state.propMode === 'random' ? 'Props: Random' : 'Props: Manual';
+        btnMode.classList.toggle('alt', state.propMode === 'random');
+      }
+
+      btnMode.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.propMode = state.propMode === 'random' ? 'manual' : 'random';
+        updateModeBtn();
+      });
+
+      function handlePdMessage(sel, args) {
+        const clean = String(sel || '').replace(/^\//, '');
+        const v0 = args && args.length ? Number(args[0]) : 0;
+        const s0 = args && args.length ? String(args[0]) : '';
+        if (clean === 'gravity' && !Number.isNaN(v0)) {
+          state.gravity = Math.max(0.1, Math.min(3.0, v0));
+        } else if (clean === 'hardness' && !Number.isNaN(v0)) {
+          state.hardness = Math.max(0.1, Math.min(2.0, v0));
+        } else if (clean === 'size' && !Number.isNaN(v0)) {
+          state.ballRadius = Math.max(0.15, Math.min(0.60, v0));
+        } else if (clean === 'decay' && !Number.isNaN(v0)) {
+          state.decay = Math.max(0.3, Math.min(8.0, v0));
+        } else if (clean === 'material' && MATERIALS[s0]) {
+          state.material = s0;
+        } else if (clean === 'prop_mode' && (s0 === 'random' || s0 === 'manual')) {
+          state.propMode = s0;
+          updateModeBtn();
+        } else if (clean === 'view') {
+          setCameraView(s0);
+        } else if (clean === 'throw') {
+          throwBallFromSpec(null);
+        } else if (clean === 'shake') {
+          shakeRoom();
+        } else if (clean === 'clear') {
+          clearBalls();
+        }
+      }
+
+      if (isWebview) {
+        dot.classList.add('ok');
+        statusEl.textContent = 'gr.webview';
+        if (typeof window.pd.onMessage === 'function') {
+          window.pd.onMessage((sel, ...args) => handlePdMessage(sel, args));
+        }
+      } else {
+        function connectWs() {
+          const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+          const url = proto + '//' + location.host + '/ws' + (location.search || '');
+          ws = new WebSocket(url);
+          ws.onopen = () => {
+            dot.classList.add('ok');
+            statusEl.textContent = 'ws ok';
+          };
+          ws.onclose = () => {
+            dot.classList.remove('ok');
+            statusEl.textContent = 'reconnecting';
+            setTimeout(connectWs, 900);
+          };
+          ws.onmessage = (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (msg && msg.a) handlePdMessage(msg.a, msg.v || []);
+            } catch (_) {}
+          };
+        }
+        connectWs();
+      }
+
+      // ---- Three.js Scene
+      const MAX_BALLS = 50;
+      const ROOM_HALF_X = 3.8;
+      const ROOM_HALF_Z = 3.8;
+      const ROOM_HEIGHT = 4.6;
+      const LISTENER = new THREE.Vector3(0, 1.0, 0);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x101318);
+      scene.fog = new THREE.FogExp2(0x101318, 0.04);
+
+      const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 60);
+      const camSpherical = { theta: 0.35, phi: 1.12, radius: 7.0 };
+
+      function updateCameraFromSpherical() {
+        const sinPhi = Math.sin(camSpherical.phi);
+        camera.position.set(
+          LISTENER.x + camSpherical.radius * sinPhi * Math.sin(camSpherical.theta),
+          LISTENER.y + camSpherical.radius * Math.cos(camSpherical.phi),
+          LISTENER.z + camSpherical.radius * sinPhi * Math.cos(camSpherical.theta)
+        );
+        camera.lookAt(LISTENER);
+      }
+
+      function setCameraView(name) {
+        viewButtons.forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+        if (name === 'top') {
+          camSpherical.theta = 0.0;
+          camSpherical.phi = 0.06;
+          camSpherical.radius = 8.6;
+        } else if (name === 'front') {
+          camSpherical.theta = 0.0;
+          camSpherical.phi = 1.48;
+          camSpherical.radius = 7.0;
+        } else if (name === 'side') {
+          camSpherical.theta = Math.PI * 0.5;
+          camSpherical.phi = 1.45;
+          camSpherical.radius = 7.0;
+        } else {
+          camSpherical.theta = 0.35;
+          camSpherical.phi = 1.12;
+          camSpherical.radius = 7.0;
+        }
+        updateCameraFromSpherical();
+      }
+
+      viewButtons.forEach((b) => {
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setCameraView(b.dataset.view);
+        });
+      });
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      // ---- Studio lighting
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9));
+      scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+      const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.25);
+      keyLight.position.set(4.5, 7.5, 5.5);
+      scene.add(keyLight);
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+      fillLight.position.set(-5.0, 3.5, 3.5);
+      scene.add(fillLight);
+      const rimLight = new THREE.DirectionalLight(0xfde68a, 0.55);
+      rimLight.position.set(0, 4.0, -5.5);
+      scene.add(rimLight);
+      const headSpot = new THREE.PointLight(0xfff3d6, 1.5, 7.0);
+      headSpot.position.set(0.6, 2.2, 1.6);
+      scene.add(headSpot);
+
+      // ---- Room cube material + floor grid + wireframe
+      const roomGeo = new THREE.BoxGeometry(ROOM_HALF_X * 2, ROOM_HEIGHT, ROOM_HALF_Z * 2);
+      const roomMat = new THREE.MeshStandardMaterial({
+        color: 0x1b2332,
+        roughness: 0.78,
+        metalness: 0.14,
+        side: THREE.BackSide,
+      });
+      const roomBox = new THREE.Mesh(roomGeo, roomMat);
+      roomBox.position.y = ROOM_HEIGHT / 2;
+      scene.add(roomBox);
+
+      scene.add(new THREE.GridHelper(ROOM_HALF_X * 2, 12, 0x4b5c78, 0x263142));
+
+      const roomWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(roomGeo),
+        new THREE.LineBasicMaterial({ color: 0x4f6280, transparent: true, opacity: 0.85 })
+      );
+      roomWire.position.y = ROOM_HEIGHT / 2;
+      scene.add(roomWire);
+
+      // ---- Listener Head at (0, 1.0, 0) facing -Z (0 deg front)
+      const headGroup = new THREE.Group();
+      headGroup.position.copy(LISTENER);
+      if (window.LISTENER_HEAD && window.LISTENER_HEAD.pos) {
+        const hd = window.LISTENER_HEAD;
+        const hGeo = new THREE.BufferGeometry();
+        hGeo.setAttribute('position', new THREE.Float32BufferAttribute(hd.pos, 3));
+        if (hd.uv && hd.uv.length) hGeo.setAttribute('uv', new THREE.Float32BufferAttribute(hd.uv, 2));
+        hGeo.computeVertexNormals();
+        const hMatOpts = {
+          color: 0xd8dfd0,
+          emissive: 0x22261e,
+          emissiveIntensity: 0.25,
+          roughness: 0.72,
+          metalness: 0.08,
+          side: THREE.DoubleSide,
+        };
+        if (hd.tex) {
+          const tex = new THREE.TextureLoader().load(hd.tex);
+          tex.flipY = false;
+          hMatOpts.map = tex;
+        }
+        const hMesh = new THREE.Mesh(hGeo, new THREE.MeshStandardMaterial(hMatOpts));
+        headGroup.add(hMesh);
+      } else {
+        const headMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4, metalness: 0.2 });
+        headGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 18), headMat));
+      }
+      // Subtle floor ring & pedestal under the listener head
+      const ped = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.14, 0.72, 20),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.4 })
+      );
+      ped.position.set(0, -0.64, 0);
+      headGroup.add(ped);
+      const baseRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.37, 36),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
+      );
+      baseRing.rotation.x = -Math.PI * 0.5;
+      baseRing.position.set(0, -0.99, 0);
+      headGroup.add(baseRing);
+      scene.add(headGroup);
+
+      setCameraView('3d');
+
+      const balls = [];
+      const freeIds = Array.from({ length: MAX_BALLS }, (_, i) => i);
+      const rings = [];
+      const SCALE_MIDI = [43, 45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84];
+
+      function updateCount() {
+        countEl.textContent = balls.length + '/' + MAX_BALLS;
+      }
+
+      function toSpherical(pos) {
+        const rel = pos.clone().sub(LISTENER);
+        const dist = Math.max(0.35, rel.length());
+        const azDeg = Math.atan2(-rel.x, -rel.z) * (180 / Math.PI);
+        const horiz = Math.sqrt(rel.x * rel.x + rel.z * rel.z);
+        const elDeg = Math.atan2(rel.y, Math.max(1e-4, horiz)) * (180 / Math.PI);
+        return {
+          az: Number(azDeg.toFixed(1)),
+          el: Number(elDeg.toFixed(1)),
+          dist: Number(dist.toFixed(2)),
+        };
+      }
+
+      function spawnRing(pos, normal, color) {
+        const geo = new THREE.RingGeometry(0.06, 0.12, 20);
+        const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(pos).addScaledVector(normal, 0.02);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+        scene.add(mesh);
+        rings.push({ mesh, age: 0 });
+      }
+
+      function emitBallHit(ball, pos, speed, normal) {
+        const sph = toSpherical(pos);
+        const vel = Math.max(0.08, Math.min(1.0, speed / 8.5));
+        const normSize = (0.60 - ball.radius) / (0.60 - 0.15);
+        const idx = Math.max(0, Math.min(SCALE_MIDI.length - 1, Math.round(normSize * (SCALE_MIDI.length - 1))));
+        const midi = SCALE_MIDI[idx];
+
+        sendToPd(
+          'ball',
+          ball.id,
+          'hit',
+          sph.az,
+          sph.el,
+          sph.dist,
+          Number(vel.toFixed(3)),
+          midi,
+          Number(ball.hardness.toFixed(2)),
+          ball.material,
+          Number(ball.decay.toFixed(2))
+        );
+        spawnRing(pos, normal, ball.colorHex);
+      }
+
+      function pickPropsForNewBall() {
+        if (state.propMode === 'random') {
+          const matName = MATERIAL_NAMES[Math.floor(Math.random() * MATERIAL_NAMES.length)];
+          const radius = 0.16 + Math.random() * 0.40;
+          const hardness = matName === 'skin' ? (0.15 + Math.random() * 0.45) : (0.35 + Math.random() * 1.50);
+          const decay = 0.8 + Math.random() * 3.4;
+          return { matName, radius, hardness, decay };
+        }
+        return {
+          matName: state.material,
+          radius: state.ballRadius,
+          hardness: state.hardness,
+          decay: state.decay,
+        };
+      }
+
+      function spawnBall(origin, velocity) {
+        let id;
+        if (balls.length >= MAX_BALLS) {
+          const oldest = balls.shift();
+          id = oldest.id;
+          scene.remove(oldest.mesh);
+          oldest.mesh.geometry.dispose();
+          oldest.mesh.material.dispose();
+        } else {
+          id = freeIds.shift();
+        }
+
+        const props = pickPropsForNewBall();
+        const r = Math.max(0.15, Math.min(0.60, props.radius));
+        const spec = MATERIALS[props.matName] || MATERIALS.steel;
+        const hNorm = Math.max(0.1, Math.min(2.0, props.hardness));
+        const roughness = Math.max(0.05, Math.min(0.96, spec.roughness + (1.0 - hNorm) * 0.28));
+        const metalness = Math.max(0.0, Math.min(0.95, spec.metalness * (0.4 + 0.35 * hNorm)));
+
+        const geo = new THREE.SphereGeometry(r, 20, 14);
+        const basePos = new Float32Array(geo.attributes.position.array);
+        const mat = new THREE.MeshStandardMaterial({
+          color: spec.color,
+          emissive: spec.color,
+          emissiveIntensity: 0.12,
+          roughness,
+          metalness,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(origin);
+        scene.add(mesh);
+
+        balls.push({
+          id,
+          mesh,
+          basePos,
+          hitDir: new THREE.Vector3(0, -1, 0),
+          vel: velocity.clone(),
+          radius: r,
+          mass: r * r * r,
+          material: props.matName,
+          hardness: hNorm,
+          decay: props.decay,
+          restitution: Math.max(0.25, Math.min(0.96, spec.rest * (0.75 + 0.15 * hNorm))),
+          colorHex: spec.color,
+          flash: 0.3,
+          squashPos: 0,
+          squashVel: 0,
+          lastHitMs: 0,
+          lastPosMs: 0,
+        });
+        updateCount();
+      }
+
+      function throwBallFromSpec(rayDir) {
+        let origin, vel;
+        if (rayDir) {
+          origin = camera.position.clone().addScaledVector(rayDir, 1.7);
+          vel = rayDir.clone().multiplyScalar(7.2);
+          vel.y += 1.6;
+        } else {
+          origin = new THREE.Vector3((Math.random() - 0.5) * 2.8, 2.3 + Math.random() * 1.4, 3.1);
+          vel = new THREE.Vector3((Math.random() - 0.5) * 5.6, 1.2 + Math.random() * 2.5, -4.6 - Math.random() * 3.5);
+        }
+        spawnBall(origin, vel);
+      }
+
+      function clearBalls() {
+        while (balls.length) {
+          const b = balls.pop();
+          freeIds.push(b.id);
+          scene.remove(b.mesh);
+          b.mesh.geometry.dispose();
+          b.mesh.material.dispose();
+        }
+        freeIds.sort((a, b) => a - b);
+        updateCount();
+      }
+
+      function shakeRoom() {
+        if (!balls.length) {
+          for (let i = 0; i < 6; i++) throwBallFromSpec(null);
+          return;
+        }
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          b.vel.x += (Math.random() - 0.5) * 11.0;
+          b.vel.y += 4.5 + Math.random() * 6.5;
+          b.vel.z += (Math.random() - 0.5) * 11.0;
+        }
+      }
+
+      document.getElementById('btnThrow').addEventListener('click', (e) => {
+        e.stopPropagation();
+        throwBallFromSpec(null);
+      });
+      document.getElementById('btnShake').addEventListener('click', (e) => {
+        e.stopPropagation();
+        shakeRoom();
+      });
+      document.getElementById('btnClear').addEventListener('click', (e) => {
+        e.stopPropagation();
+        clearBalls();
+      });
+
+      const raycaster = new THREE.Raycaster();
+      const dragPlane = new THREE.Plane();
+      const dragPoint = new THREE.Vector3();
+      const dragOffset = new THREE.Vector3();
+      let pointerState = null;
+
+      function pointerNdc(e) {
+        return new THREE.Vector2(
+          (e.clientX / window.innerWidth) * 2 - 1,
+          -(e.clientY / window.innerHeight) * 2 + 1
+        );
+      }
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        const ndc = pointerNdc(e);
+        let grabbed = null;
+        if (!e.shiftKey && balls.length) {
+          raycaster.setFromCamera(ndc, camera);
+          const hits = raycaster.intersectObjects(balls.map((b) => b.mesh), false);
+          if (hits.length) {
+            const hitMesh = hits[0].object;
+            grabbed = balls.find((b) => b.mesh === hitMesh) || null;
+            if (grabbed) {
+              const camDir = new THREE.Vector3();
+              camera.getWorldDirection(camDir);
+              dragPlane.setFromNormalAndCoplanarPoint(camDir, grabbed.mesh.position);
+              if (raycaster.ray.intersectPlane(dragPlane, dragPoint)) {
+                dragOffset.copy(grabbed.mesh.position).sub(dragPoint);
+              } else {
+                dragOffset.set(0, 0, 0);
+              }
+              grabbed.vel.set(0, 0, 0);
+            }
+          }
+        }
+        pointerState = {
+          x: e.clientX,
+          y: e.clientY,
+          orbit: !!e.shiftKey,
+          grabbed,
+          lastT: performance.now(),
+          theta0: camSpherical.theta,
+          phi0: camSpherical.phi,
+        };
+      });
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!pointerState) return;
+        if (pointerState.orbit) {
+          const dx = e.clientX - pointerState.x;
+          const dy = e.clientY - pointerState.y;
+          camSpherical.theta = pointerState.theta0 - dx * 0.008;
+          camSpherical.phi = Math.max(0.08, Math.min(Math.PI * 0.48, pointerState.phi0 - dy * 0.008));
+          updateCameraFromSpherical();
+          return;
+        }
+        if (pointerState.grabbed) {
+          const b = pointerState.grabbed;
+          const now = performance.now();
+          const dtMove = Math.max(0.008, (now - pointerState.lastT) / 1000);
+          pointerState.lastT = now;
+          raycaster.setFromCamera(pointerNdc(e), camera);
+          if (raycaster.ray.intersectPlane(dragPlane, dragPoint)) {
+            const target = dragPoint.clone().add(dragOffset);
+            target.x = Math.max(-ROOM_HALF_X + b.radius, Math.min(ROOM_HALF_X - b.radius, target.x));
+            target.y = Math.max(b.radius, Math.min(ROOM_HEIGHT - b.radius, target.y));
+            target.z = Math.max(-ROOM_HALF_Z + b.radius, Math.min(ROOM_HALF_Z - b.radius, target.z));
+            b.vel.copy(target).sub(b.mesh.position).divideScalar(dtMove).clampLength(0, 14);
+            b.mesh.position.copy(target);
+            const sph = toSpherical(target);
+            if (now - b.lastPosMs > 40) {
+              b.lastPosMs = now;
+              sendToPd('ball', b.id, 'pos', sph.az, sph.el, sph.dist);
+            }
+          }
+        }
+      });
+
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (!pointerState) return;
+        const wasOrbit = pointerState.orbit;
+        const wasGrabbed = pointerState.grabbed;
+        const dx = e.clientX - pointerState.x;
+        const dy = e.clientY - pointerState.y;
+        pointerState = null;
+        if (wasOrbit || wasGrabbed) return;
+
+        raycaster.setFromCamera(pointerNdc(e), camera);
+        const dir = raycaster.ray.direction.clone().normalize();
+        const boost = Math.min(5.0, Math.hypot(dx, dy) * 0.02);
+        const origin = camera.position.clone().addScaledVector(dir, 1.7);
+        const vel = dir.multiplyScalar(6.6 + boost);
+        vel.y += 1.6;
+        spawnBall(origin, vel);
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      setTimeout(() => throwBallFromSpec(null), 300);
+
+      let lastT = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.033, (now - lastT) / 1000);
+        lastT = now;
+
+        const g = -9.81 * state.gravity;
+
+        // 1. Integrate + wall/floor collisions + continuous position updates
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          if (pointerState && pointerState.grabbed === b) continue;
+          b.vel.y += g * dt;
+          b.vel.multiplyScalar(1 - 0.10 * dt);
+          b.mesh.position.addScaledVector(b.vel, dt);
+
+          const p = b.mesh.position;
+          const r = b.radius;
+          let hitNormal = null;
+          let impactSpeed = 0;
+
+          if (p.y - r < 0) {
+            p.y = r;
+            impactSpeed = Math.abs(b.vel.y);
+            b.vel.y = Math.abs(b.vel.y) * b.restitution;
+            hitNormal = new THREE.Vector3(0, 1, 0);
+          } else if (p.y + r > ROOM_HEIGHT) {
+            p.y = ROOM_HEIGHT - r;
+            impactSpeed = Math.abs(b.vel.y);
+            b.vel.y = -Math.abs(b.vel.y) * b.restitution;
+            hitNormal = new THREE.Vector3(0, -1, 0);
+          }
+          if (p.x - r < -ROOM_HALF_X) {
+            p.x = -ROOM_HALF_X + r;
+            impactSpeed = Math.max(impactSpeed, Math.abs(b.vel.x));
+            b.vel.x = Math.abs(b.vel.x) * b.restitution;
+            hitNormal = new THREE.Vector3(1, 0, 0);
+          } else if (p.x + r > ROOM_HALF_X) {
+            p.x = ROOM_HALF_X - r;
+            impactSpeed = Math.max(impactSpeed, Math.abs(b.vel.x));
+            b.vel.x = -Math.abs(b.vel.x) * b.restitution;
+            hitNormal = new THREE.Vector3(-1, 0, 0);
+          }
+          if (p.z - r < -ROOM_HALF_Z) {
+            p.z = -ROOM_HALF_Z + r;
+            impactSpeed = Math.max(impactSpeed, Math.abs(b.vel.z));
+            b.vel.z = Math.abs(b.vel.z) * b.restitution;
+            hitNormal = new THREE.Vector3(0, 0, 1);
+          } else if (p.z + r > ROOM_HALF_Z) {
+            p.z = ROOM_HALF_Z - r;
+            impactSpeed = Math.max(impactSpeed, Math.abs(b.vel.z));
+            b.vel.z = -Math.abs(b.vel.z) * b.restitution;
+            hitNormal = new THREE.Vector3(0, 0, -1);
+          }
+
+          if (hitNormal && impactSpeed > 0.7 && now - b.lastHitMs > 45) {
+            b.lastHitMs = now;
+            b.flash = 0.9;
+            b.hitDir.copy(hitNormal).negate();
+            // Softer balls deform with a springy squash impulse
+            const softness = Math.max(0.15, 1.4 - 0.65 * b.hardness);
+            b.squashVel -= Math.min(6.0, impactSpeed * 0.7 * softness);
+            emitBallHit(b, p, impactSpeed, hitNormal);
+          }
+
+          // Stream individual 3D Ambisonics position while moving (~20 Hz)
+          if (b.vel.lengthSq() > 0.08 && now - b.lastPosMs > 50) {
+            b.lastPosMs = now;
+            const sph = toSpherical(p);
+            sendToPd('ball', b.id, 'pos', sph.az, sph.el, sph.dist);
+          }
+        }
+
+        // 2. Ball-to-ball elastic collisions
+        const delta = new THREE.Vector3();
+        for (let i = 0; i < balls.length; i++) {
+          for (let j = i + 1; j < balls.length; j++) {
+            const a = balls[i];
+            const b = balls[j];
+            delta.subVectors(b.mesh.position, a.mesh.position);
+            const dist = delta.length();
+            const minDist = a.radius + b.radius;
+            if (dist > 1e-5 && dist < minDist) {
+              const n = delta.multiplyScalar(1 / dist);
+              const overlap = minDist - dist;
+              const invMa = 1 / a.mass;
+              const invMb = 1 / b.mass;
+              const invSum = invMa + invMb;
+              a.mesh.position.addScaledVector(n, -overlap * (invMa / invSum));
+              b.mesh.position.addScaledVector(n, overlap * (invMb / invSum));
+
+              const relVel = new THREE.Vector3().subVectors(b.vel, a.vel);
+              const velAlongNormal = relVel.dot(n);
+              if (velAlongNormal < 0) {
+                const e = Math.min(a.restitution, b.restitution);
+                const jImp = -(1 + e) * velAlongNormal / invSum;
+                a.vel.addScaledVector(n, -jImp * invMa);
+                b.vel.addScaledVector(n, jImp * invMb);
+
+                const impact = Math.abs(velAlongNormal);
+                if (impact > 0.65 && now - a.lastHitMs > 45) {
+                  a.lastHitMs = now;
+                  b.lastHitMs = now;
+                  a.flash = 0.9;
+                  b.flash = 0.9;
+                  a.hitDir.copy(n);
+                  b.hitDir.copy(n).negate();
+                  a.squashVel -= Math.min(5.0, impact * 0.5 * Math.max(0.15, 1.4 - 0.65 * a.hardness));
+                  b.squashVel -= Math.min(5.0, impact * 0.5 * Math.max(0.15, 1.4 - 0.65 * b.hardness));
+                  const mid = new THREE.Vector3().addVectors(a.mesh.position, b.mesh.position).multiplyScalar(0.5);
+                  emitBallHit(a, mid, impact, n);
+                }
+              }
+            }
+          }
+        }
+
+        // 3. Soft-body vertex-level volume-preserving wobble + emissive decay
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          const kSpring = 160.0 + b.hardness * 240.0;
+          const kDamp = 8.0 + b.hardness * 7.0;
+          const acc = -kSpring * b.squashPos - kDamp * b.squashVel;
+          b.squashVel += acc * dt;
+          b.squashPos = Math.max(-0.38, Math.min(0.38, b.squashPos + b.squashVel * dt));
+
+          const posAttr = b.mesh.geometry.attributes.position;
+          const arr = posAttr.array;
+          const base = b.basePos;
+          const amt = b.squashPos;
+          if (Math.abs(amt) > 0.002) {
+            const hx = b.hitDir.x, hy = b.hitDir.y, hz = b.hitDir.z;
+            const invR = 1.0 / b.radius;
+            for (let k = 0; k < arr.length; k += 3) {
+              const bx = base[k], by = base[k + 1], bz = base[k + 2];
+              const proj = (bx * hx + by * hy + bz * hz) * invR; // -1..1 along impact axis
+              // Flatten impact cap (proj > 0) and bulge equator (1 - proj^2)
+              const radialBulge = -amt * 0.45 * (1.0 - proj * proj);
+              const capIndent = proj > 0 ? amt * 0.85 * proj * proj : amt * 0.25 * proj;
+              arr[k] = bx * (1.0 + radialBulge) + hx * capIndent * b.radius;
+              arr[k + 1] = by * (1.0 + radialBulge) + hy * capIndent * b.radius;
+              arr[k + 2] = bz * (1.0 + radialBulge) + hz * capIndent * b.radius;
+            }
+            posAttr.needsUpdate = true;
+          }
+
+          b.flash = Math.max(0.1, b.flash - dt * (1.8 / Math.max(0.4, b.decay * 0.5)));
+          b.mesh.material.emissiveIntensity = b.flash;
+        }
+
+        for (let i = rings.length - 1; i >= 0; i--) {
+          const r = rings[i];
+          r.age += dt;
+          const sc = 1 + r.age * 7.5;
+          r.mesh.scale.set(sc, sc, sc);
+          r.mesh.material.opacity = Math.max(0, 0.85 - r.age * 2.2);
+          if (r.age > 0.42) {
+            scene.remove(r.mesh);
+            r.mesh.geometry.dispose();
+            r.mesh.material.dispose();
+            rings.splice(i, 1);
+          }
+        }
+
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

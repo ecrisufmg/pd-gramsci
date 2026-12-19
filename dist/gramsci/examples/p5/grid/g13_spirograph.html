@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block;width:100vw!important;height:100vh!important}</style>
+<script src="../p5.min.js"></script><script src="../px_common.js"></script></head><body>
+<script>
+// Spirograph (hypotrochoid)
+PX.id = 12;
+// Virtual 640x360 (16:9) canvas stretched to the window by CSS; pixelDensity fits the bitmap to the
+// real resolution (HD 1280x720 stays sharp in raster mode; in vector mode the scale is exact).
+const VW = 640, VH = 360;
+function dens() { return Math.max(1, windowWidth / VW); }
+function setup() {
+  createCanvas(VW, VH); pixelDensity(dens()); frameRate(30);
+  colorMode(HSB, 360, 100, 100, 1); PX.onReset(init); init();
+}
+function windowResized() { pixelDensity(dens()); }
+const BG = [225, 40, 8];
+let ta = 0, pts = [];
+function init() { ta = 0; pts = []; }
+function draw() {
+  background(...BG); const Rr = min(width, height) * 0.24, r = Rr * 0.31, d = r * 1.2; let x = 0, y = 0;
+  for (let k = 0; k < 3; k++) { ta += 0.05 * PX.speed; x = (Rr - r) * cos(ta) + d * cos((Rr - r) / r * ta); y = (Rr - r) * sin(ta) - d * sin((Rr - r) / r * ta); pts.push([x, y]); }
+  if (pts.length > 700) pts.splice(0, pts.length - 700);
+  translate(width / 2, height / 2); noFill(); stroke(PX.h(0), 55, 100, 0.85); strokeWeight(1.2); beginShape(); for (const p of pts) vertex(p[0], p[1]); endShape();
+  noStroke(); fill(PX.h(60), 30, 100); circle(x, y, 7);
+  PX.out(0.5 + x / (2 * min(width, height) * 0.45), 0.5 - y / (2 * min(width, height) * 0.45));
+}
+</script></body></html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block;width:100vw!important;height:100vh!important}</style>
+<script src="../p5.min.js"></script><script src="../px_common.js"></script></head><body>
+<script>
+// Random walk (Brownian motion) of 5 walkers
+PX.id = 14;
+// Virtual 640x360 (16:9) canvas stretched to the window by CSS; pixelDensity fits the bitmap to the
+// real resolution (HD 1280x720 stays sharp in raster mode; in vector mode the scale is exact).
+const VW = 640, VH = 360;
+function dens() { return Math.max(1, windowWidth / VW); }
+function setup() {
+  createCanvas(VW, VH); pixelDensity(dens()); frameRate(30);
+  colorMode(HSB, 360, 100, 100, 1); PX.onReset(init); init();
+}
+function windowResized() { pixelDensity(dens()); }
+const BG = [225, 40, 8];
+let ws = [];
+function init() { background(...BG); ws = []; for (let i = 0; i < 5; i++) ws.push({ x: width / 2, y: height / 2, h: i * 40 }); }
+function draw() {
+  noStroke(); fill(BG[0], BG[1], BG[2], 0.04); rect(0, 0, width, height); let mx = 0, my = 0; strokeWeight(1.5);
+  for (const w of ws) { for (let k = 0; k < 4; k++) { const ox = w.x, oy = w.y; w.x += random(-3, 3) * PX.speed; w.y += random(-3, 3) * PX.speed;
+      w.x = constrain(w.x, 0, width); w.y = constrain(w.y, 0, height); stroke(PX.h(w.h), 60, 100, 0.8); line(ox, oy, w.x, w.y); } mx += w.x; my += w.y; }
+  PX.out(mx / ws.length / width, 1 - my / ws.length / height);
+}
+</script></body></html>

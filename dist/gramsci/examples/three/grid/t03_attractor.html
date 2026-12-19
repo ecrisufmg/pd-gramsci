@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 2;
+// Thomas attractor: 2500 points; x/y = centroid of the swarm (projected).
+const S = GR.stage({z: 9});
+const N = 2500, p = new Float32Array(N * 3), pts = []; let b = 0.208;
+function init() { for (let i = 0; i < N; i++) { pts[i] = [(Math.random() * 2 - 1) * 3, (Math.random() * 2 - 1) * 3, (Math.random() * 2 - 1) * 3]; } }
+init(); GR.onReset(init);
+const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+const mat = new THREE.PointsMaterial({size: 0.05, color: 0xffffff}); const cloud = new THREE.Points(geo, mat); S.scene.add(cloud);
+GR.run(S, (dt) => {
+  let cx = 0, cy = 0; const h = dt * 2;
+  for (let i = 0; i < N; i++) {
+    const q = pts[i];
+    for (let k = 0; k < 4; k++) { const x = q[0], y = q[1], z = q[2];
+      q[0] += (Math.sin(y) - b * x) * h; q[1] += (Math.sin(z) - b * y) * h; q[2] += (Math.sin(x) - b * z) * h; }
+    p[i*3] = q[0] * 0.85; p[i*3+1] = q[1] * 0.85; p[i*3+2] = q[2] * 0.85; cx += q[0]; cy += q[1];
+  }
+  geo.attributes.position.needsUpdate = true; cloud.rotation.y += dt * 0.25; mat.color.copy(GR.color(0, 0.8, 0.65));
+  GR.out(0.5 + cx / N / 6, 0.5 + cy / N / 6);
+});
+</script></body></html>

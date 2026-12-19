@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three/three.min.js"></script></head><body>
+<script>
+// Cube controlled from Pd: [spin 1.5( [color #ff4488( [scale 2( [wave 0.7( ; a click comes out as "touch x y".
+const spin   = pd.param('spin', 0.6, {min: -4, max: 4});
+const color  = pd.param('color', '#44aaff');
+const size   = pd.param('scale', 1, {min: 0.2, max: 3});
+const wave   = pd.param('wave', 0, {min: 0, max: 1});   // 0..1: deforms the cube (e.g. the audio level)
+
+const W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({antialias: true}); renderer.setSize(W, H); renderer.setPixelRatio(devicePixelRatio);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 100); camera.position.z = 4;
+const light = new THREE.DirectionalLight(0xffffff, 1.2); light.position.set(2, 3, 4); scene.add(light, new THREE.AmbientLight(0x404050));
+const mat = new THREE.MeshStandardMaterial({color: color.value, roughness: 0.4});
+const cube = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), mat); scene.add(cube);
+color.onChange(v => mat.color.set(v));
+renderer.domElement.addEventListener('pointerdown', e => pd.send('touch', +(e.clientX / W).toFixed(3), +(1 - e.clientY / H).toFixed(3)));
+let t0 = performance.now();
+renderer.setAnimationLoop(() => {
+  const t = performance.now(), dt = (t - t0) / 1000; t0 = t;
+  cube.rotation.x += spin.value * dt; cube.rotation.y += spin.value * 1.3 * dt;
+  const s = size.value * (1 + wave.value * 0.6 * Math.sin(t * 0.01));
+  cube.scale.set(s, s, s); renderer.render(scene, camera);
+});
+</script></body></html>

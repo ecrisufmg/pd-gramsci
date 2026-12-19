@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 16;
+// 3D flock (boids): x/y = center of the flock, y = cohesion; one hit per second with the mean speed.
+const S = GR.stage({z: 7});
+const N = 90, geo = new THREE.ConeGeometry(0.09, 0.3, 6); geo.rotateX(Math.PI / 2);
+const mat = new THREE.MeshStandardMaterial({roughness: 0.4}), im = new THREE.InstancedMesh(geo, mat, N); S.scene.add(im);
+const P = [], V = []; function init() { P.length = 0; V.length = 0; for (let i = 0; i < N; i++) { P.push(new THREE.Vector3().randomDirection().multiplyScalar(Math.random() * 3)); V.push(new THREE.Vector3().randomDirection()); } }
+init(); GR.onReset(init);
+const d = new THREE.Object3D(), tmp = new THREE.Vector3(); let prev = 0;
+GR.run(S, (dt, t) => {
+  const c = new THREE.Vector3(); P.forEach(p => c.add(p)); c.divideScalar(N);
+  for (let i = 0; i < N; i++) {
+    const a = new THREE.Vector3(), s = new THREE.Vector3(); let nn = 0;
+    for (let j = 0; j < N; j++) { if (i === j) continue; const dist = P[i].distanceTo(P[j]); if (dist < 1.6) { a.add(V[j]); nn++; if (dist < 0.5) s.add(tmp.copy(P[i]).sub(P[j])); } }
+    if (nn) a.divideScalar(nn).sub(V[i]).multiplyScalar(0.8);
+    V[i].addScaledVector(a, dt).addScaledVector(s, dt * 4).addScaledVector(tmp.copy(c).sub(P[i]), dt * 0.4);
+    if (P[i].length() > 4) V[i].addScaledVector(tmp.copy(P[i]).normalize(), -dt * 4); V[i].clampLength(1, 2.5); P[i].addScaledVector(V[i], dt);
+    d.position.copy(P[i]); d.lookAt(tmp.copy(P[i]).add(V[i])); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+  }
+  im.instanceMatrix.needsUpdate = true; mat.color.copy(GR.color(0, 0.7, 0.6));
+  const k = Math.floor(t); if (k !== prev) { prev = k; let v = 0; V.forEach(q => v += q.length()); GR.hit(48 + Math.round(v / N * 8), 60); }
+  GR.out(0.5 + c.x / 8, 0.5 + c.y / 8);
+});
+</script></body></html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block;width:100vw!important;height:100vh!important}</style>
+<script src="../p5.min.js"></script><script src="../px_common.js"></script></head><body>
+<script>
+// Flow field (Perlin noise): particles follow a vector field
+PX.id = 0;
+// Virtual 640x360 (16:9) canvas stretched to the window by CSS; pixelDensity fits the bitmap to the
+// real resolution (HD 1280x720 stays sharp in raster mode; in vector mode the scale is exact).
+const VW = 640, VH = 360;
+function dens() { return Math.max(1, windowWidth / VW); }
+function setup() {
+  createCanvas(VW, VH); pixelDensity(dens()); frameRate(30);
+  colorMode(HSB, 360, 100, 100, 1); PX.onReset(init); init();
+}
+function windowResized() { pixelDensity(dens()); }
+const BG = [225, 40, 8];
+let ps = [], tz = 0;
+function init() { background(...BG); ps = []; for (let i = 0; i < 140; i++) ps.push(createVector(random(width), random(height))); }
+function draw() {
+  noStroke(); fill(BG[0], BG[1], BG[2], 0.14); rect(0, 0, width, height);
+  tz += 0.004 * PX.speed; let mx = 0, my = 0; stroke(PX.h(0), 55, 100, 0.8); strokeWeight(1.3);
+  for (const p of ps) {
+    const a = noise(p.x * 0.005, p.y * 0.005, tz) * TAU * 2, q = p.copy();
+    p.x += cos(a) * 1.6 * PX.speed; p.y += sin(a) * 1.6 * PX.speed; line(q.x, q.y, p.x, p.y);
+    if (p.x < 0 || p.x > width || p.y < 0 || p.y > height) p.set(random(width), random(height));
+    mx += p.x; my += p.y;
+  }
+  PX.out(mx / ps.length / width, 1 - my / ps.length / height);
+}
+</script></body></html>

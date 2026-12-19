@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 12;
+// Pendulum wave: 15 pendulums with slightly different periods; every upward pass through the center plays a note.
+const S = GR.stage({z: 11, y: 1});
+const N = 15, L = 4, SC = [48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81], bobs = [], prevS = [];
+const lg = new THREE.BufferGeometry(), lp = new Float32Array(N * 6); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3));
+const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({color: 0x778899})); S.scene.add(lines);
+const sg = new THREE.SphereGeometry(0.22, 16, 12);
+for (let i = 0; i < N; i++) { const m = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({roughness: 0.3})); S.scene.add(m); bobs.push(m); prevS.push(0); }
+GR.run(S, (dt, t) => {
+  let sx = 0;
+  for (let i = 0; i < N; i++) {
+    const th = 0.6 * Math.cos(2 * Math.PI * (10 + i * 0.5) * t / 30), x = (i - 7) * 0.6, px = x + L * Math.sin(th), py = 2 - L * Math.cos(th) + 1.5;
+    lp.set([x, 3.5, 0, px, py, 0], i * 6); bobs[i].position.set(px, py, 0); bobs[i].material.color.copy(GR.color(i * 14, 0.7, 0.55));
+    const sg2 = Math.sign(th); if (sg2 > 0 && prevS[i] < 0) { GR.hit(SC[i], 70); } prevS[i] = sg2; sx += th;
+  }
+  lg.attributes.position.needsUpdate = true; GR.out(0.5 + sx / N / 1.2, 0.5 + 0.4 * Math.sin(t * 0.5));
+});
+</script></body></html>

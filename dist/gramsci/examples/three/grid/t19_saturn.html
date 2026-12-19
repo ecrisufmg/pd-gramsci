@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 18;
+// Planet with rings of 3500 particles in differential rotation and a moon; the moon plays a note on every orbit.
+const S = GR.stage({z: 9, y: 2.5});
+const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshStandardMaterial({roughness: 0.6})); S.scene.add(planet);
+const N = 3500, pos = new Float32Array(N * 3), R = [], A0 = [];
+for (let i = 0; i < N; i++) { R.push(1.5 + Math.random() * 1.6); A0.push(Math.random() * 6.2832); }
+const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const mat = new THREE.PointsMaterial({size: 0.03}), ring = new THREE.Points(geo, mat); S.scene.add(ring);
+const moon = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshStandardMaterial({color: 0xcccccc})); S.scene.add(moon);
+ring.rotation.z = 0.35; let prev = 0;
+GR.run(S, (dt, t) => {
+  for (let i = 0; i < N; i++) { const a = A0[i] + t * 1.2 / Math.pow(R[i], 1.5); pos[i*3] = Math.cos(a) * R[i]; pos[i*3+1] = (i % 7 - 3) * 0.004; pos[i*3+2] = Math.sin(a) * R[i]; }
+  geo.attributes.position.needsUpdate = true; planet.material.color.copy(GR.color(0, 0.5, 0.45)); mat.color.copy(GR.color(30, 0.5, 0.7));
+  const ma = t * 0.7; moon.position.set(Math.cos(ma) * 4.2, Math.sin(ma) * 0.5, Math.sin(ma) * 4.2);
+  const k = Math.floor(ma / 6.2832); if (k !== prev) { prev = k; GR.hit(55, 90); }
+  GR.out(0.5 + Math.cos(ma) * 0.5, 0.5 + Math.sin(ma) * 0.5);
+});
+</script></body></html>

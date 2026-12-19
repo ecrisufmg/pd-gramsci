@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block;width:100vw!important;height:100vh!important}</style>
+<script src="../p5.min.js"></script><script src="../px_common.js"></script></head><body>
+<script>
+// Game of Life (Conway): click to create cells
+PX.id = 10;
+// Virtual 640x360 (16:9) canvas stretched to the window by CSS; pixelDensity fits the bitmap to the
+// real resolution (HD 1280x720 stays sharp in raster mode; in vector mode the scale is exact).
+const VW = 640, VH = 360;
+function dens() { return Math.max(1, windowWidth / VW); }
+function setup() {
+  createCanvas(VW, VH); pixelDensity(dens()); frameRate(30);
+  colorMode(HSB, 360, 100, 100, 1); PX.onReset(init); init();
+}
+function windowResized() { pixelDensity(dens()); }
+const BG = [225, 40, 8];
+const CW = 32, CH = 20; let g = [], tk = 0, ch = 0;
+function init() { g = []; for (let i = 0; i < CW * CH; i++) g.push(random() < 0.3 ? 1 : 0); }
+function mousePressed() { const i = floor(mouseX / width * CW), j = floor(mouseY / height * CH); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) g[((j + b + CH) % CH) * CW + (i + a + CW) % CW] = 1; }
+function draw() {
+  background(...BG); tk += PX.speed;
+  if (tk >= 6) { tk = 0; const n = g.slice(); ch = 0;
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { let c = 0;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) c += g[((j + b + CH) % CH) * CW + (i + a + CW) % CW];
+      const v = g[j * CW + i], r = v ? (c === 2 || c === 3 ? 1 : 0) : (c === 3 ? 1 : 0); n[j * CW + i] = r; if (r !== v) ch++; }
+    g = n; }
+  noStroke(); fill(PX.h(0), 60, 100, 0.9); let d = 0; const cw = width / CW, chh = height / CH;
+  for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) if (g[j * CW + i]) { rect(i * cw + 1, j * chh + 1, cw - 2, chh - 2); d++; }
+  if (d < 12) init();
+  PX.out(d / (CW * CH) * 2, min(1, ch / 60));
+}
+</script></body></html>

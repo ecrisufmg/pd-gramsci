@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>webview - Interactive Generative Audio-Visual Suite</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0; padding: 0; overflow: hidden;
+    background: #141720; color: #e5e9f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  .navbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 34px;
+    background: rgba(20, 23, 32, 0.88);
+    border-bottom: 1px solid rgba(130, 170, 245, 0.22);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 8px; z-index: 10;
+  }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    background: #232836; color: #9aa5bi; border: 1px solid #353c50;
+    border-radius: 4px; padding: 4px 9px; font-size: 11px; font-weight: 500;
+    cursor: pointer; color: #abb4c8; transition: all 0.12s;
+  }
+  .tab.active {
+    background: #5b82d6; color: #11141c; border-color: #82aaf5; font-weight: 600;
+  }
+  .readout {
+    font-size: 11px; color: #a3be8c; font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .footer {
+    position: absolute; bottom: 6px; left: 8px; right: 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    pointer-events: none; font-size: 10.5px; color: rgba(229, 233, 240, 0.55);
+  }
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <div class="tabs">
+      <button class="tab active" id="tab0" onclick="setScene(0)">1. FM waves</button>
+      <button class="tab" id="tab1" onclick="setScene(1)">2. Particles</button>
+      <button class="tab" id="tab2" onclick="setScene(2)">3. Lorenz 3D</button>
+      <button class="tab" id="tab3" onclick="setScene(3)">4. Euclidean radar</button>
+    </div>
+    <div class="readout" id="readout">FM: 220 Hz | mod: 0.50</div>
+  </div>
+
+  <canvas id="c"></canvas>
+
+  <div class="footer">
+    <span id="hint">Click and drag to modulate the synthesizer in Pure Data</span>
+    <span id="dims">480x300 (drag the corner to resize)</span>
+  </div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const readout = document.getElementById('readout');
+const hint = document.getElementById('hint');
+const dims = document.getElementById('dims');
+
+let scene = 0;
+let isDragging = false;
+let mouseX = 240, mouseY = 150;
+let normX = 0.4, normY = 0.5;
+let tGlobal = 0;
+
+// Scene 0: FM Waves & Ripples
+let ripples = [];
+
+// Scene 1: Orbital Gravity Particles
+const scaleNotes = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81];
+let particles = [];
+for (let i = 0; i < 6; i++) {
+  const ang = (i / 6) * Math.PI * 2;
+  const r = 35 + i * 16;
+  particles.push({
+    angle: ang,
+    radius: r,
+    speed: 0.025 + (5 - i) * 0.008,
+    hue: (i * 58) % 360,
+    note: scaleNotes[i % scaleNotes.length],
+    flash: 0
+  });
+}
+
+// Scene 2: 3D Lorenz Strange Attractor
+let lorenzPts = [];
+let lx = 0.1, ly = 0, lz = 0;
+for (let i = 0; i < 380; i++) {
+  const dt = 0.007;
+  const dx = 10 * (ly - lx) * dt;
+  const dy = (lx * (28 - lz) - ly) * dt;
+  const dz = (lx * ly - (8 / 3) * lz) * dt;
+  lx += dx; ly += dy; lz += dz;
+  lorenzPts.push({x: lx, y: ly, z: lz});
+}
+let rotY = 0.4, rotX = 0.25;
+
+// Scene 3: Euclidean Rhythm Radar
+let eucRings = [
+  {steps: 8,  pulses: 3, radius: 0.32, color: '#82aaf5', note: 60, lastStep: -1},
+  {steps: 12, pulses: 5, radius: 0.56, color: '#e5a93c', note: 67, lastStep: -1},
+  {steps: 16, pulses: 7, radius: 0.80, color: '#a3be8c', note: 74, lastStep: -1}
+];
+
+function isEuclideanHit(step, pulses, total) {
+  return ((step * pulses) % total) < pulses;
+}
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  dims.textContent = `${canvas.width}x${canvas.height}`;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function setScene(idx) {
+  scene = idx;
+  for (let i = 0; i < 4; i++) {
+    const el = document.getElementById('tab' + i);
+    if (el) el.className = (i === idx) ? 'tab active' : 'tab';
+  }
+  const hints = [
+    'Click and drag to control frequency (X) and FM index (Y)',
+    'Click to launch a new orbit; particles fire notes as they cross the axis!',
+    'Drag to rotate the 3D Lorenz attractor; sends a chaotic LFO (x, y, z) to Pd',
+    'Click the rings to change the Euclidean pulses!'
+  ];
+  hint.textContent = hints[idx] || '';
+  if (window.pd && window.pd.send) {
+    window.pd.send('scene', idx + 1);
+  }
+}
+
+function handlePointer(x, y, isClick) {
+  mouseX = x;
+  mouseY = y;
+  normX = Math.max(0, Math.min(1, x / Math.max(1, canvas.width)));
+  normY = Math.max(0, Math.min(1, 1.0 - (y / Math.max(1, canvas.height))));
+
+  if (scene === 0) {
+    const freq = Math.round(55 * Math.pow(2, normX * 4));
+    const mod = Number(normY.toFixed(3));
+    readout.textContent = `FM: ${freq} Hz | mod: ${mod}`;
+    if (isClick) ripples.push({x, y, r: 4, a: 1.0});
+    if (window.pd && window.pd.send) {
+      window.pd.send('xy', normX, normY, freq, mod);
+    }
+  } else if (scene === 1 && isClick) {
+    const cx = canvas.width * 0.5, cy = (canvas.height + 24) * 0.5;
+    const r = Math.max(18, Math.min(Math.min(canvas.width, canvas.height) * 0.42, Math.hypot(x - cx, y - cy)));
+    const ang = Math.atan2(y - cy, x - cx);
+    const idx = particles.length;
+    particles.push({
+      angle: ang,
+      radius: r,
+      speed: 0.02 + (1.0 - r / 180) * 0.035,
+      hue: (idx * 67) % 360,
+      note: scaleNotes[idx % scaleNotes.length],
+      flash: 1.0
+    });
+    if (particles.length > 10) particles.shift();
+  } else if (scene === 2) {
+    rotY = (normX - 0.5) * Math.PI * 2;
+    rotX = (normY - 0.5) * Math.PI;
+  } else if (scene === 3 && isClick) {
+    const cx = canvas.width * 0.5, cy = (canvas.height + 24) * 0.5;
+    const maxR = Math.min(canvas.width, canvas.height - 40) * 0.44;
+    const distNorm = Math.hypot(x - cx, y - cy) / Math.max(1, maxR);
+    let bestRing = 0, bestDiff = 99;
+    eucRings.forEach((rg, i) => {
+      const d = Math.abs(distNorm - rg.radius);
+      if (d < bestDiff) { bestDiff = d; bestRing = i; }
+    });
+    const rg = eucRings[bestRing];
+    rg.pulses = (rg.pulses % (rg.steps - 1)) + 1;
+    readout.textContent = `Ring ${bestRing+1}: E(${rg.pulses}, ${rg.steps})`;
+  }
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  if (e.clientY <= 34) return;
+  isDragging = true;
+  handlePointer(e.clientX, e.clientY, true);
+});
+window.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  handlePointer(e.clientX, e.clientY, false);
+});
+window.addEventListener('mouseup', () => { isDragging = false; });
+
+if (window.pd && window.pd.onMessage) {
+  window.pd.onMessage((sel, ...args) => {
+    if (sel === 'scene' && args.length >= 1) {
+      setScene(Math.max(0, Math.min(3, Number(args[0]) - 1)));
+    } else if (sel === 'xy' && args.length >= 2) {
+      setScene(0);
+      handlePointer(Number(args[0]) * canvas.width, (1.0 - Number(args[1])) * canvas.height, true);
+    }
+  });
+}
+
+function drawScene0(w, h) {
+  // Grid
+  ctx.strokeStyle = 'rgba(130, 170, 245, 0.08)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 8; i++) {
+    ctx.beginPath(); ctx.moveTo((w * i) / 8, 34); ctx.lineTo((w * i) / 8, h); ctx.stroke();
+  }
+  const cy = 34 + (h - 34) * 0.5;
+  const amp = (h - 50) * 0.34;
+  const cycles = 2 + normX * 8;
+
+  // Dual mirrored harmonic waves
+  for (let layer = 0; layer < 2; layer++) {
+    ctx.strokeStyle = layer === 0 ? '#82aaf5' : 'rgba(229, 169, 60, 0.75)';
+    ctx.lineWidth = layer === 0 ? 2.2 : 1.4;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 2) {
+      const t = (x / w) * Math.PI * 2 * cycles + tGlobal * (layer === 0 ? 2.5 : -1.8);
+      const mod = Math.sin(t * 2.5) * normY * 3.8;
+      const y = cy + Math.sin(t + mod) * amp * (layer === 0 ? 1 : 0.65);
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const rp = ripples[i];
+    ctx.strokeStyle = `rgba(229, 169, 60, ${rp.a})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke();
+    rp.r += 2.6; rp.a *= 0.91;
+    if (rp.a < 0.03) ripples.splice(i, 1);
+  }
+
+  const cx = normX * w, py = (1.0 - normY) * h;
+  const grad = ctx.createRadialGradient(cx, py, 2, cx, py, 26);
+  grad.addColorStop(0, '#fff');
+  grad.addColorStop(0.4, '#82aaf5');
+  grad.addColorStop(1, 'rgba(130, 170, 245, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(cx, py, 26, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawScene1(w, h) {
+  const cx = w * 0.5, cy = 34 + (h - 34) * 0.5;
+  // Horizontal trigger line
+  ctx.strokeStyle = 'rgba(229, 169, 60, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(16, cy); ctx.lineTo(w - 16, cy); ctx.stroke();
+
+  // Central sun
+  ctx.fillStyle = '#e5a93c';
+  ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+
+  particles.forEach((p) => {
+    const prevSin = Math.sin(p.angle);
+    p.angle += p.speed;
+    const curSin = Math.sin(p.angle);
+
+    // Trigger note in Pd when crossing horizontal axis!
+    if ((prevSin < 0 && curSin >= 0) || (prevSin > 0 && curSin <= 0)) {
+      p.flash = 1.0;
+      readout.textContent = `MIDI note: ${p.note} | Orbit: ${Math.round(p.radius)}px`;
+      if (window.pd && window.pd.send) {
+        window.pd.send('note', p.note, 0.8);
+      }
+    }
+
+    ctx.strokeStyle = `hsla(${p.hue}, 70%, 65%, 0.16)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, p.radius, 0, Math.PI * 2); ctx.stroke();
+
+    const px = cx + Math.cos(p.angle) * p.radius;
+    const py = cy + Math.sin(p.angle) * p.radius;
+    const sz = 5 + p.flash * 7;
+    ctx.fillStyle = p.flash > 0.2 ? '#fff' : `hsl(${p.hue}, 80%, 68%)`;
+    ctx.beginPath(); ctx.arc(px, py, sz, 0, Math.PI * 2); ctx.fill();
+    p.flash *= 0.88;
+  });
+}
+
+function drawScene2(w, h) {
+  // Advance Lorenz attractor
+  for (let step = 0; step < 2; step++) {
+    const dt = 0.006;
+    const dx = 10 * (ly - lx) * dt;
+    const dy = (lx * (28 - lz) - ly) * dt;
+    const dz = (lx * ly - (8 / 3) * lz) * dt;
+    lx += dx; ly += dy; lz += dz;
+    lorenzPts.push({x: lx, y: ly, z: lz});
+    if (lorenzPts.length > 380) lorenzPts.shift();
+  }
+
+  rotY += 0.012;
+  const cx = w * 0.5, cy = 34 + (h - 34) * 0.52;
+  const scale = Math.min(w, h - 40) * 0.015;
+  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+  const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+  ctx.lineWidth = 1.8;
+  for (let i = 1; i < lorenzPts.length; i++) {
+    const p0 = lorenzPts[i - 1], p1 = lorenzPts[i];
+    const z0 = p0.z - 25, z1 = p1.z - 25;
+
+    const x0r = p0.x * cosY - z0 * sinY;
+    const z0r = p0.x * sinY + z0 * cosY;
+    const y0r = p0.y * cosX - z0r * sinX;
+
+    const x1r = p1.x * cosY - z1 * sinY;
+    const z1r = p1.x * sinY + z1 * cosY;
+    const y1r = p1.y * cosX - z1r * sinX;
+
+    const alpha = i / lorenzPts.length;
+    ctx.strokeStyle = `hsla(${195 + alpha * 60}, 85%, 65%, ${alpha * 0.9})`;
+    ctx.beginPath();
+    ctx.moveTo(cx + x0r * scale, cy + y0r * scale);
+    ctx.lineTo(cx + x1r * scale, cy + y1r * scale);
+    ctx.stroke();
+  }
+
+  const head = lorenzPts[lorenzPts.length - 1];
+  const nx = Number((head.x / 25).toFixed(2));
+  const ny = Number((head.y / 25).toFixed(2));
+  const nz = Number(((head.z - 25) / 25).toFixed(2));
+  readout.textContent = `Lorenz LFO: ${nx}, ${ny}, ${nz}`;
+  if (window.pd && window.pd.send && (Math.round(tGlobal * 60) % 3 === 0)) {
+    window.pd.send('lfo', nx, ny, nz);
+  }
+}
+
+function drawScene3(w, h) {
+  const cx = w * 0.5, cy = 34 + (h - 34) * 0.5;
+  const maxR = Math.min(w, h - 46) * 0.44;
+  const sweepAngle = (tGlobal * 0.9) % (Math.PI * 2);
+  const sweepNorm = sweepAngle / (Math.PI * 2);
+
+  // Rotating radar sweep line
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.sin(sweepAngle) * maxR, cy - Math.cos(sweepAngle) * maxR);
+  ctx.stroke();
+
+  eucRings.forEach((rg, rIdx) => {
+    const r = rg.radius * maxR;
+    ctx.strokeStyle = 'rgba(130, 170, 245, 0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+
+    const curStep = Math.floor(sweepNorm * rg.steps) % rg.steps;
+    if (curStep !== rg.lastStep) {
+      rg.lastStep = curStep;
+      if (isEuclideanHit(curStep, rg.pulses, rg.steps)) {
+        readout.textContent = `Ring ${rIdx+1} pulse (${curStep+1}/${rg.steps})`;
+        if (window.pd && window.pd.send) {
+          window.pd.send('note', rg.note + (curStep % 3) * 2, 0.7);
+        }
+      }
+    }
+
+    for (let s = 0; s < rg.steps; s++) {
+      const ang = (s / rg.steps) * Math.PI * 2;
+      const sx = cx + Math.sin(ang) * r;
+      const sy = cy - Math.cos(ang) * r;
+      const hit = isEuclideanHit(s, rg.pulses, rg.steps);
+      const isNow = (s === curStep);
+
+      ctx.fillStyle = hit ? (isNow ? '#fff' : rg.color) : 'rgba(255,255,255,0.18)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, hit ? (isNow ? 6.5 : 4.2) : 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+function animate() {
+  const w = canvas.width, h = canvas.height;
+  ctx.fillStyle = '#141720';
+  ctx.fillRect(0, 0, w, h);
+
+  if (scene === 0) drawScene0(w, h);
+  else if (scene === 1) drawScene1(w, h);
+  else if (scene === 2) drawScene2(w, h);
+  else if (scene === 3) drawScene3(w, h);
+
+  // Subtle corner resize chevron indicator
+  ctx.strokeStyle = 'rgba(130, 170, 245, 0.75)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(w - 11, h - 2); ctx.lineTo(w - 2, h - 11);
+  ctx.moveTo(w - 6, h - 2);  ctx.lineTo(w - 2, h - 6);
+  ctx.stroke();
+
+  tGlobal += 0.02;
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

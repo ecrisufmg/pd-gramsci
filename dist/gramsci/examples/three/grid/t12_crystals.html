@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 11;
+// Floating crystals: each pulses at its own pace and clicks at the peak; x/y = mean pulse.
+const S = GR.stage({z: 9});
+const cs = [];
+for (let i = 0; i < 14; i++) {
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({roughness: 0.2, metalness: 0.4, flatShading: true})); const v = new THREE.Vector3().randomDirection().multiplyScalar(1.5 + Math.random() * 2);
+  m.position.copy(v); S.scene.add(m); cs.push({m, w: 0.7 + Math.random() * 1.5, ph: Math.random() * 6, v, was: 0});
+}
+GR.run(S, (dt, t) => {
+  let a = 0;
+  cs.forEach((c, i) => {
+    const p = Math.sin(t * c.w + c.ph); c.m.scale.setScalar(0.7 + 0.5 * (p * 0.5 + 0.5)); c.m.rotation.x += dt * c.w * 0.5; c.m.rotation.y += dt * 0.7;
+    c.m.position.y = c.v.y + Math.sin(t * 0.5 + i) * 0.3; c.m.material.color.copy(GR.color(i * 25, 0.6, 0.5));
+    if (p > 0.97 && !c.was) { c.was = 1; GR.hit(60 + i, 50 + p * 40); } else if (p < 0.5) c.was = 0; a += p * 0.5 + 0.5;
+  });
+  GR.out(a / cs.length, 0.5 + 0.5 * Math.sin(t * 0.3));
+});
+</script></body></html>

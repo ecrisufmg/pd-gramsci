@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 9;
+// Drops on a surface of points: every drop makes waves and plays a note (x of the drop = pitch).
+const S = GR.stage({z: 9, y: 5, fov: 55});
+const G = 70, pos = new Float32Array(G * G * 3); let k = 0;
+for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) { pos[k++] = (i / (G - 1) - 0.5) * 9; pos[k++] = 0; pos[k++] = (j / (G - 1) - 0.5) * 9; }
+const base = pos.slice(), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const mat = new THREE.PointsMaterial({size: 0.05}); S.scene.add(new THREE.Points(geo, mat));
+let drops = [], next = 0, last = [0.5, 0.5]; GR.onReset(() => { drops = []; });
+GR.run(S, (dt, t) => {
+  if (t > next) { next = t + 0.8 + Math.random() * 1.2; const x = (Math.random() - 0.5) * 6, z = (Math.random() - 0.5) * 6; drops.push({x, z, t0: t}); last = [x / 6 + 0.5, z / 6 + 0.5]; GR.hit(48 + Math.round((x / 6 + 0.5) * 24), 80); }
+  drops = drops.filter(d => t - d.t0 < 5);
+  for (let i = 0; i < G * G; i++) {
+    let y = 0; const x = base[i*3], z = base[i*3+2];
+    for (const d of drops) { const r = Math.hypot(x - d.x, z - d.z), a = t - d.t0; y += 0.35 * Math.exp(-r * 0.35 - a * 0.6) * Math.sin(r * 3 - a * 5); }
+    pos[i*3+1] = y;
+  }
+  geo.attributes.position.needsUpdate = true; mat.color.copy(GR.color(0, 0.7, 0.65)); GR.out(last[0], last[1]);
+});
+</script></body></html>

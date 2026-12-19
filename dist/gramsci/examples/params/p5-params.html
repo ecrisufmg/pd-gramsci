@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}</style>
+<script src="../p5/p5.min.js"></script></head><body>
+<script>
+// The same named parameters work in p5.js: [radius 120( [color #ff0066( [trail 0.9(
+const radius = pd.param('radius', 80, {min: 10, max: 200});
+const tint = pd.param('color', '#ff3366');
+const trail = pd.param('trail', 0.15, {min: 0.02, max: 1});
+function setup() { createCanvas(windowWidth, windowHeight); }
+function draw() {
+  background(13, 16, 23, trail.value * 255); noStroke(); fill(tint.value);
+  circle(mouseX || width / 2, mouseY || height / 2, radius.value);
+}
+function mouseDragged() { pd.send('xy', +(mouseX / width).toFixed(3), +(1 - mouseY / height).toFixed(3)); }
+</script></body></html>

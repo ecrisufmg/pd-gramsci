@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>gr.webview - 2D physics</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #10131a; }
+    canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  // Balls fall on bars: each impact is sent to Pd. Click drops a ball, drag draws a bar.
+  const MATERIALS = ['wood', 'glass', 'bronze', 'steel'], COLORS = ['#d97706', '#38bdf8', '#e11d48', '#cbd5e1'];
+  const VOICES = 12, MAX_BALLS = 24, R = 11;
+  const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+  let balls = [], bars = [], gravity = 900, bounce = 0.88, every = 0.7, timer = 0, voice = 0;
+  let last = performance.now(), press = null;
+
+  function send(sel, ...args) {
+    if (window.pd && typeof window.pd.send === 'function') window.pd.send(sel, ...args);
+  }
+
+  function addBar(x1, y1, x2, y2) {
+    const m = bars.length % MATERIALS.length;
+    bars.push({ x1, y1, x2, y2, m, glow: 0 });
+  }
+
+  function reset() {
+    const w = window.innerWidth, h = window.innerHeight;
+    balls = [];
+    bars = [];
+    addBar(w * 0.08, h * 0.30, w * 0.36, h * 0.40);
+    addBar(w * 0.58, h * 0.46, w * 0.80, h * 0.36);
+    addBar(w * 0.22, h * 0.68, w * 0.52, h * 0.62);
+    addBar(w * 0.62, h * 0.74, w * 0.94, h * 0.86);
+  }
+
+  function drop(x, y) {
+    balls.push({ x, y, vx: (Math.random() - 0.5) * 60, vy: 0, hit: 0 });
+    if (balls.length > MAX_BALLS) balls.shift();
+  }
+
+  // Shorter bars ring higher
+  function hit(bar, speed, now, ball) {
+    if (speed < 60 || now - ball.hit < 60) return;
+    ball.hit = now;
+    bar.glow = 1;
+    const length = Math.hypot(bar.x2 - bar.x1, bar.y2 - bar.y1);
+    const midi = Math.round(Math.max(40, Math.min(96, 100 - length / 6)));
+    send('hit', voice, Math.min(1, speed / 700), midi, MATERIALS[bar.m]);
+    voice = (voice + 1) % VOICES;
+  }
+
+  function step(dt, now) {
+    balls.forEach((b) => {
+      b.vy += gravity * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.x < R || b.x > canvas.width - R) {
+        b.x = Math.max(R, Math.min(canvas.width - R, b.x));
+        b.vx = -b.vx * bounce;
+      }
+      bars.forEach((s) => {
+        const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+        const u = Math.max(0, Math.min(1, ((b.x - s.x1) * dx + (b.y - s.y1) * dy) / (dx * dx + dy * dy || 1)));
+        const nx = b.x - (s.x1 + u * dx), ny = b.y - (s.y1 + u * dy), d = Math.hypot(nx, ny);
+        if (!d || d >= R + 3) return;
+        const ux = nx / d, uy = ny / d, v = b.vx * ux + b.vy * uy;
+        b.x += ux * (R + 3 - d);
+        b.y += uy * (R + 3 - d);
+        if (v < 0) {
+          b.vx -= (1 + bounce) * v * ux;
+          b.vy -= (1 + bounce) * v * uy;
+          hit(s, -v, now, b);
+        }
+      });
+    });
+    for (let i = 0; i < balls.length; i++) {
+      for (let j = i + 1; j < balls.length; j++) {
+        const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        if (!d || d >= 2 * R) continue;
+        const ux = dx / d, uy = dy / d, push = (2 * R - d) / 2;
+        a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push;
+        const v = (b.vx - a.vx) * ux + (b.vy - a.vy) * uy;
+        if (v < 0) { a.vx += v * ux; a.vy += v * uy; b.vx -= v * ux; b.vy -= v * uy; }
+      }
+    }
+    balls = balls.filter((b) => b.y < canvas.height + 40);
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    timer += dt;
+    if (every > 0 && timer >= every) {
+      timer = 0;
+      drop(canvas.width * (0.15 + 0.7 * Math.random()), R);
+    }
+    for (let k = 0; k < 4; k++) step(dt / 4, now);
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.lineCap = 'round';
+    bars.forEach((s) => {
+      ctx.strokeStyle = COLORS[s.m];
+      ctx.lineWidth = 6 + 8 * s.glow;
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+      ctx.fillStyle = COLORS[s.m];
+      ctx.font = '12px sans-serif';
+      ctx.fillText(MATERIALS[s.m], s.x1, s.y1 - 12);
+      s.glow *= 0.9;
+    });
+    ctx.fillStyle = '#f8fafc';
+    balls.forEach((b) => { ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill(); });
+    requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener('mousedown', (e) => { press = [e.clientX, e.clientY]; });
+  window.addEventListener('mouseup', (e) => {
+    if (!press) return;
+    if (Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 20) addBar(press[0], press[1], e.clientX, e.clientY);
+    else drop(e.clientX, e.clientY);
+    press = null;
+  });
+
+  if (window.pd && typeof window.pd.onMessage === 'function') {
+    window.pd.onMessage((sel, a) => {
+      if (sel === 'reset') reset();
+      else if (sel === 'clear') { balls = []; bars = []; }
+      else if (sel === 'gravity') gravity = Number(a) || 0;
+      else if (sel === 'bounce') bounce = Number(a) || 0;
+      else if (sel === 'every') every = Number(a) || 0;
+    });
+  }
+  reset();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

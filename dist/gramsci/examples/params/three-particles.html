@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#05070b}canvas{display:block}</style>
+<script src="../three/three.min.js"></script></head><body>
+<script>
+// Point cloud: [level 0.8( (e.g. from [env~]) expands the cloud; [hue 200( sets the color.
+const level = pd.param('level', 0.2, {min: 0, max: 1});
+const hue = pd.param('hue', 200, {min: 0, max: 360});
+const spin  = pd.param('spin', 0.15, {min: -2, max: 2});
+const N = 4000, W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({antialias: true}); renderer.setSize(W, H); renderer.setPixelRatio(devicePixelRatio);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, W / H, 0.1, 100); camera.position.z = 5;
+const base = new Float32Array(N * 3), pos = new Float32Array(N * 3);
+for (let i = 0; i < N; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.2832, r = Math.sqrt(1 - u * u);
+  base[i*3] = r * Math.cos(a); base[i*3+1] = u; base[i*3+2] = r * Math.sin(a); }
+const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const mat = new THREE.PointsMaterial({size: 0.03, color: new THREE.Color().setHSL(hue.value / 360, 0.8, 0.6)});
+const pts = new THREE.Points(geo, mat); scene.add(pts);
+hue.onChange(v => mat.color.setHSL(v / 360, 0.8, 0.6));
+let t0 = performance.now();
+renderer.setAnimationLoop(() => {
+  const t = performance.now(), dt = (t - t0) / 1000; t0 = t;
+  const k = 1.2 + level.value * 2.5 + 0.2 * Math.sin(t * 0.002);
+  for (let i = 0; i < N; i++) { const w = 1 + 0.15 * Math.sin(t * 0.003 + i); for (let j = 0; j < 3; j++) pos[i*3+j] = base[i*3+j] * k * w; }
+  geo.attributes.position.needsUpdate = true; pts.rotation.y += spin.value * dt; renderer.render(scene, camera);
+});
+</script></body></html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>gr.webview - Graphic score</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f4f0e6; }
+    canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  // Draw strokes: the cursor reads them left to right. Height = pitch, one voice per stroke.
+  const VOICES = 8, COLORS = ['#111', '#c8102e', '#1d4ed8', '#0f766e', '#b45309', '#6d28d9', '#be185d', '#475569'];
+  const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+  let strokes = [], drawing = null, x = 0, speed = 0.12, run = 1, last = performance.now(), sentAt = 0;
+  const sounding = new Array(VOICES).fill(0);
+
+  function send(sel, ...args) {
+    if (window.pd && typeof window.pd.send === 'function') window.pd.send(sel, ...args);
+  }
+
+  function demo() {
+    const curve = (x0, x1, f) => Array.from({ length: 60 }, (_, i) => {
+      const u = i / 59;
+      return [x0 + (x1 - x0) * u, f(u)];
+    });
+    strokes = [
+      curve(0.04, 0.55, (u) => 0.72 - 0.4 * u * u),
+      curve(0.2, 0.62, (u) => 0.8 + 0.05 * Math.sin(u * 18)),
+      curve(0.5, 0.95, (u) => 0.25 + 0.3 * Math.sin(u * Math.PI)),
+      curve(0.66, 0.9, (u) => 0.85 - 0.6 * u)
+    ];
+  }
+
+  // Height of a stroke under the cursor, or null
+  function at(s, cx) {
+    for (let i = 1; i < s.length; i++) {
+      const [ax, ay] = s[i - 1], [bx, by] = s[i];
+      if ((ax - cx) * (bx - cx) <= 0 && ax !== bx) return ay + (by - ay) * (cx - ax) / (bx - ax);
+    }
+    return null;
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (run) x = (x + dt * speed) % 1;
+    const w = canvas.width = canvas.clientWidth, h = canvas.height = canvas.clientHeight;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+    for (let i = 1; i < 8; i++) { ctx.beginPath(); ctx.moveTo(0, i * h / 8); ctx.lineTo(w, i * h / 8); ctx.stroke(); }
+
+    const report = now - sentAt > 40;
+    if (report) sentAt = now;
+    const heads = new Array(VOICES).fill(null);
+    strokes.forEach((s, i) => {
+      ctx.strokeStyle = COLORS[i % VOICES];
+      ctx.lineWidth = 5;
+      ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.beginPath();
+      s.forEach(([px, py], k) => ctx[k ? 'lineTo' : 'moveTo'](px * w, py * h));
+      ctx.stroke();
+      const y = run ? at(s, x) : null;
+      if (y === null) return;
+      heads[i % VOICES] = y;
+      ctx.fillStyle = COLORS[i % VOICES];
+      ctx.beginPath(); ctx.arc(x * w, y * h, 11, 0, 7); ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(200, 16, 46, 0.7)';
+    ctx.fillRect(x * w - 1, 0, 2, h);
+
+    if (report) {
+      heads.forEach((y, i) => {
+        if (y !== null) {
+          send('voice', i, Math.round((36 + (1 - y) * 48) * 100) / 100, 1);
+          sounding[i] = 1;
+        } else if (sounding[i]) {
+          send('voice', i, 0, 0);
+          sounding[i] = 0;
+        }
+      });
+    }
+    requestAnimationFrame(frame);
+  }
+
+  const point = (e) => [e.clientX / window.innerWidth, e.clientY / window.innerHeight];
+  canvas.addEventListener('mousedown', (e) => { drawing = [point(e)]; strokes.push(drawing); });
+  window.addEventListener('mousemove', (e) => { if (drawing && (e.buttons & 1)) drawing.push(point(e)); });
+  window.addEventListener('mouseup', () => { drawing = null; });
+
+  if (window.pd && typeof window.pd.onMessage === 'function') {
+    window.pd.onMessage((sel, a) => {
+      if (sel === 'clear') strokes = [];
+      else if (sel === 'undo') strokes.pop();
+      else if (sel === 'demo') demo();
+      else if (sel === 'run') run = Number(a) || 0;
+      else if (sel === 'speed') speed = Number(a) || 0;
+    });
+  }
+  demo();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

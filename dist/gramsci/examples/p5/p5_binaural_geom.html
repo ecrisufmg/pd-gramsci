@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>gr.webview - Constructivist Planes (p5.js)</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #f3efe6; color: #1a1c20;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      user-select: none; -webkit-user-select: none;
+    }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <script src="p5.min.js"></script>
+  <script>
+    (function () {
+      let mode = 'orbit';
+      let speed = 1.0;
+      let geomScale = 0.72;
+      let spreadAmt = 0.28;
+      let t = 0;
+      let lastSend = 0;
+      let pointerActive = false;
+      let targetX = 0.5, targetY = 0.5;
+      let activeRect = -1; // -1: none/focal disc, 0..2: rectangles
+      let resizeMode = false;
+      let dragStartMouseX = 0, dragStartMouseY = 0;
+      const rectState = [
+        { ox: 0, oy: 0, wMul: 1.0, hMul: 1.0, baseFreq: 164.81 }, // Plane 1: steel-blue (E3)
+        { ox: 0, oy: 0, wMul: 1.0, hMul: 1.0, baseFreq: 220.00 }, // Plane 2: ochre (A3)
+        { ox: 0, oy: 0, wMul: 1.0, hMul: 1.0, baseFreq: 110.00 }  // Plane 3: charcoal (A2)
+      ];
+      let lastRectGeom = [
+        { x: 0, y: 0, w: 100, h: 40, ang: 0 },
+        { x: 0, y: 0, w: 40, h: 100, ang: 0 },
+        { x: 0, y: 0, w: 100, h: 12, ang: 0 }
+      ];
+      function setMode(m) {
+        mode = m;
+      }
+
+      function send(sel, v) {
+        if (window.pd && typeof window.pd.send === 'function') {
+          window.pd.send(sel, Number(v.toFixed(3)));
+        }
+      }
+
+      if (window.pd && typeof window.pd.onMessage === 'function') {
+        window.pd.onMessage((sel, a) => {
+          if (sel === 'mode' && a !== undefined) setMode(String(a));
+          else if (sel === 'speed' && a !== undefined) speed = Math.max(0.1, Math.min(4.0, Number(a) || 1));
+          else if (sel === 'scale' && a !== undefined) geomScale = Math.max(0.2, Math.min(1.0, Number(a) || 0.72));
+          else if (sel === 'spread' && a !== undefined) {
+            spreadAmt = Math.max(0, Math.min(1, Number(a) || 0.28));
+            send('spread', spreadAmt);
+          }
+        });
+      }
+
+      function sendList(sel, ...vals) {
+        if (window.pd && typeof window.pd.send === 'function') {
+          window.pd.send(sel, ...vals.map((v) => Number(v.toFixed(3))));
+        }
+      }
+
+      function hitRect(mx, my) {
+        for (let i = 2; i >= 0; i--) {
+          const g = lastRectGeom[i];
+          const dx = mx - g.x, dy = my - g.y;
+          const ca = Math.cos(-g.ang), sa = Math.sin(-g.ang);
+          const lx = dx * ca - dy * sa;
+          const ly = dx * sa + dy * ca;
+          const hw = Math.max(12, g.w * 0.5), hh = Math.max(12, g.h * 0.5);
+          if (Math.abs(lx - hw) <= 10 && Math.abs(ly - hh) <= 10) {
+            return { idx: i, corner: true };
+          }
+          if (Math.abs(lx) <= hw && Math.abs(ly) <= hh) {
+            return { idx: i, corner: false };
+          }
+        }
+        return { idx: -1, corner: false };
+      }
+
+      new p5((p) => {
+        p.setup = () => {
+          p.createCanvas(window.innerWidth, window.innerHeight);
+          p.rectMode(p.CENTER);
+        };
+        p.windowResized = () => p.resizeCanvas(window.innerWidth, window.innerHeight);
+
+        p.mousePressed = () => {
+          const hit = hitRect(p.mouseX, p.mouseY);
+          activeRect = hit.idx;
+          resizeMode = hit.corner;
+          pointerActive = (activeRect === -1);
+          dragStartMouseX = p.mouseX;
+          dragStartMouseY = p.mouseY;
+          if (pointerActive) {
+            targetX = p.constrain(p.mouseX / p.width, 0, 1);
+            targetY = p.constrain(p.mouseY / p.height, 0, 1);
+          }
+        };
+        p.mouseReleased = () => {
+          pointerActive = false;
+          activeRect = -1;
+          resizeMode = false;
+        };
+        p.mouseDragged = () => {
+          if (activeRect >= 0) {
+            const dx = (p.mouseX - dragStartMouseX) / p.width;
+            const dy = (p.mouseY - dragStartMouseY) / p.height;
+            dragStartMouseX = p.mouseX;
+            dragStartMouseY = p.mouseY;
+            const st = rectState[activeRect];
+            if (resizeMode || p.keyIsDown(p.SHIFT)) {
+              st.wMul = p.constrain(st.wMul + dx * 2.8, 0.2, 2.8);
+              st.hMul = p.constrain(st.hMul + dy * 2.8, 0.2, 2.8);
+            } else {
+              st.ox = p.constrain(st.ox + dx, -0.45, 0.45);
+              st.oy = p.constrain(st.oy + dy, -0.45, 0.45);
+            }
+          } else if (pointerActive) {
+            targetX = p.constrain(p.mouseX / p.width, 0, 1);
+            targetY = p.constrain(p.mouseY / p.height, 0, 1);
+          }
+        };
+
+        p.draw = () => {
+          p.background(243, 239, 230); // warm gallery off-white
+          const w = p.width, h = p.height;
+          const cx = w * 0.5, cy = h * 0.52;
+          const R = Math.min(w, h) * 0.36 * geomScale;
+          // Very slow meditative drift
+          t += 0.0045 * speed;
+
+          // Subtle architectural axes
+          p.stroke(26, 28, 32, 28);
+          p.strokeWeight(1);
+          p.line(cx, 24, cx, h - 18);
+          p.line(24, cy, w - 24, cy);
+          p.noFill();
+          p.circle(cx, cy, R * 1.8);
+
+          // Slow drifting Constructivist planes
+          const ang1 = mode === 'lissajous' ? 0.58 + Math.sin(t * 0.7) * 0.22 : Math.sin(t * 0.5) * 0.35;
+          const ang2 = mode === 'polygon' ? Math.PI * 0.5 : -0.42 + Math.cos(t * 0.4) * 0.25;
+
+          const x1 = cx + Math.sin(t * 0.9) * R * 0.55 + rectState[0].ox * w;
+          const y1 = cy + Math.cos(t * 0.7) * R * 0.38 + rectState[0].oy * h;
+          const w1 = R * 1.45 * rectState[0].wMul;
+          const h1 = R * 0.52 * rectState[0].hMul;
+          const x2 = cx + Math.cos(t * 0.6) * R * 0.62 + rectState[1].ox * w;
+          const y2 = cy + Math.sin(t * 0.8) * R * 0.44 + rectState[1].oy * h;
+          const w2 = R * 0.36 * rectState[1].wMul;
+          const h2 = R * 1.55 * rectState[1].hMul;
+
+          // Plane 1: translucent steel-blue architectural slab
+          lastRectGeom[0] = { x: x1, y: y1, w: w1, h: h1, ang: ang1 };
+          p.push();
+          p.translate(x1, y1);
+          p.rotate(ang1);
+          if (activeRect === 0) { p.stroke(26, 28, 32, 180); p.strokeWeight(1.5); }
+          else p.noStroke();
+          p.fill(59, 110, 165, 130);
+          p.rect(0, 0, w1, h1);
+          p.fill(26, 28, 32, 170);
+          p.noStroke();
+          p.rect(w1 * 0.5, h1 * 0.5, 7, 7);
+          p.pop();
+
+          // Plane 2: warm ochre bar
+          lastRectGeom[1] = { x: x2, y: y2, w: w2, h: h2, ang: ang2 };
+          p.push();
+          p.translate(x2, y2);
+          p.rotate(ang2);
+          if (activeRect === 1) { p.stroke(26, 28, 32, 180); p.strokeWeight(1.5); }
+          else p.noStroke();
+          p.fill(214, 158, 46, 145);
+          p.rect(0, 0, w2, h2);
+          p.fill(26, 28, 32, 170);
+          p.noStroke();
+          p.rect(w2 * 0.5, h2 * 0.5, 7, 7);
+          p.pop();
+
+          // Plane 3: charcoal structural beam
+          const bx = cx + Math.sin(t * 0.55 + 1.4) * R * 0.45 + rectState[2].ox * w;
+          const by = cy + Math.cos(t * 0.45 + 0.8) * R * 0.45 + rectState[2].oy * h;
+          const ang3 = mode === 'rose' ? t * 0.3 : 0.0;
+          const w3 = R * 1.25 * rectState[2].wMul;
+          const h3 = 10 * rectState[2].hMul;
+          lastRectGeom[2] = { x: bx, y: by, w: w3, h: h3, ang: ang3 };
+          p.push();
+          p.translate(bx, by);
+          p.rotate(ang3);
+          if (activeRect === 2) { p.stroke(217, 72, 50, 220); p.strokeWeight(1.5); }
+          else p.noStroke();
+          p.fill(26, 28, 32, 185);
+          p.rect(0, 0, w3, h3);
+          p.fill(217, 72, 50, 210);
+          p.noStroke();
+          p.rect(w3 * 0.5, h3 * 0.5, 7, 7);
+          p.pop();
+
+          // Focal vermilion disc (or steered by mouse drag)
+          let nx = Math.sin(t * 0.85) * 0.78;
+          let ny = Math.cos(t * 0.62) * 0.72;
+          if (mode === 'polygon') {
+            nx = Math.sin(t * 0.7) * 0.85;
+            ny = Math.sin(t * 0.35) * 0.6;
+          } else if (mode === 'lissajous') {
+            nx = Math.sin(t * 1.1);
+            ny = Math.sin(t * 0.75 + 0.8);
+          } else if (mode === 'rose') {
+            const rad = 0.65 + 0.25 * Math.cos(t * 1.6);
+            nx = rad * Math.cos(t * 0.8);
+            ny = rad * Math.sin(t * 0.8);
+          }
+          if (pointerActive) {
+            nx = (targetX - 0.5) * 2.0;
+            ny = (targetY - 0.5) * 2.0;
+          }
+
+          const px = cx + nx * R;
+          const py = cy + ny * R;
+
+          // Structural vector line from center to focal disc
+          p.stroke(26, 28, 32, 120);
+          p.strokeWeight(1.2);
+          p.line(cx, cy, px, py);
+
+          // Vermilion disc
+          p.noStroke();
+          p.fill(217, 72, 50, 235);
+          p.circle(px, py, 20);
+
+          // Center anchor point
+          p.fill(26, 28, 32);
+          p.circle(cx, cy, 6);
+
+          const now = performance.now();
+          if (now - lastSend > 45) {
+            lastSend = now;
+            const azi = Math.atan2(-nx, -ny) * (180 / Math.PI);
+            const distNorm = Math.min(1.0, Math.hypot(nx, ny));
+            const el = (0.5 - (py / h)) * 70;
+            const pos = p.constrain(0.5 + nx * 0.45, 0.02, 0.98);
+            const dur = 75 + (1.0 - distNorm) * 165;
+            const density = 10 + distNorm * 26;
+            const st = -ny * 5.0;
+
+            send('azi', azi);
+            send('el', el);
+            send('pos', pos);
+            send('dur', dur);
+            send('density', density);
+            send('st', st);
+            const baseStarts = [0.05, 0.30, 0.56];
+            for (let i = 0; i < 3; i++) {
+              const g = lastRectGeom[i];
+              const effW = Math.abs(g.w * Math.cos(g.ang)) + Math.abs(g.h * Math.sin(g.ang));
+              const effH = Math.abs(g.w * Math.sin(g.ang)) + Math.abs(g.h * Math.cos(g.ang));
+              const nxRect = (g.x - cx) / Math.max(40, R);
+              const aziRect = p.constrain(-nxRect * 125.0, -90.0, 90.0);
+              const loopLen = p.constrain(effW / Math.max(40, R * 2.2), 0.04, 0.72);
+              const startPos = baseStarts[i];
+              const endPos = Math.min(0.98, startPos + loopLen);
+              const ampRect = p.constrain((effH / Math.max(40, R * 1.8)) * (i === 0 ? 1.35 : 0.9), 0.03, 0.45);
+              sendList('r' + (i + 1), aziRect, startPos, endPos, ampRect);
+            }
+          }
+        };
+      });
+    })();
+  </script>
+</body>
+</html>

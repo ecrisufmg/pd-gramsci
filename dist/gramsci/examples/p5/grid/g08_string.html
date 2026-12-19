@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block;width:100vw!important;height:100vh!important}</style>
+<script src="../p5.min.js"></script><script src="../px_common.js"></script></head><body>
+<script>
+// Vibrating string (wave equation): click to pluck
+PX.id = 7;
+// Virtual 640x360 (16:9) canvas stretched to the window by CSS; pixelDensity fits the bitmap to the
+// real resolution (HD 1280x720 stays sharp in raster mode; in vector mode the scale is exact).
+const VW = 640, VH = 360;
+function dens() { return Math.max(1, windowWidth / VW); }
+function setup() {
+  createCanvas(VW, VH); pixelDensity(dens()); frameRate(30);
+  colorMode(HSB, 360, 100, 100, 1); PX.onReset(init); init();
+}
+function windowResized() { pixelDensity(dens()); }
+const BG = [225, 40, 8];
+const N = 40; let u = [], w = [];
+function init() { u = new Array(N).fill(0); w = new Array(N).fill(0); u[floor(N / 3)] = 1; }
+function mousePressed() { const i = constrain(floor(mouseX / width * N), 1, N - 2); u[i] = 1 - 2 * (mouseY / height); PX.hit(48 + 24 * i / N, 90); }
+function draw() {
+  background(...BG);
+  for (let k = 0; k < 3; k++) { for (let i = 1; i < N - 1; i++) w[i] += 0.3 * PX.speed * (u[i - 1] - 2 * u[i] + u[i + 1]); for (let i = 1; i < N - 1; i++) { w[i] *= 0.998; u[i] += w[i] * 0.5 * PX.speed; } }
+  noFill(); stroke(PX.h(0), 55, 100); strokeWeight(2); beginShape();
+  for (let i = 0; i < N; i++) vertex(i / (N - 1) * width, height / 2 - u[i] * height * 0.4); endShape();
+  let mx = 0; for (let i = 0; i < N; i++) mx = max(mx, abs(u[i]));
+  PX.out(0.5 + u[floor(N / 2)] * 0.5, min(1, mx));
+}
+</script></body></html>

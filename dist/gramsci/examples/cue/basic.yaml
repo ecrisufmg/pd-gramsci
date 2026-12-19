@@ -1,0 +1,40 @@
+# Minimal example score for [gr.cue]
+# Format: piece, targets, events, sequence (all times in milliseconds)
+piece: Basic Example
+
+targets:
+  # Format "named": one message per parameter, ideal for ramps -> [route r g b] -> [line] / [line~]
+  light1:
+    recv: light            # [r light]
+    prefix: l1             # sent as "l1 <param> <values>" (for [route l1 l2])
+    params: [r, g, b]
+
+  # Format "list": full positional list, persistent state across events
+  delay1:
+    recv: $0_delay1        # $0 expands to the containing patch's $0
+    format: list
+    params: [gain_db, time_ms, feedback, azi, rho]
+    defaults: {gain_db: 0, time_ms: 300, feedback: 0.9}
+
+events:
+  - id: A
+    desc: Blue light fades in over 4 s; delay centered
+    do:
+      - light1: {r: 0, g: 0, b: [0, 255, 4000]}     # [from, to, ms]
+      - delay1: {rho: 0}
+
+  - id: B
+    desc: Delay moves to azimuth 135; light snaps to full blue after 2 s
+    do:
+      - delay1: {azi: 135, rho: 2}                  # omitted params keep previous state
+      - at: 2000                                    # 2 s after event triggers
+        light1: {b: 255}                            # immediate jump
+
+  - id: C
+    desc: Randomized spatialization, notice message, and 1 s fade out
+    do:
+      - delay1: {azi: {random: [0, 360]}, feedback: {random: [0.5, 0.95]}}
+      - raw: {to: notice, msg: [section, complete]}
+      - light1: {r: [0, 1000], g: [0, 1000], b: [0, 1000]}   # ramp from current value
+
+sequence: [A, B, C]

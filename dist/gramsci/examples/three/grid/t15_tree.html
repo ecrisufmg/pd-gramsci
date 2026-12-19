@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 14;
+// 3D tree swaying in the wind; a growth pulse every 1.5 s plays a note; x/y = sway.
+const S = GR.stage({z: 8, y: 1, fov: 50});
+const MAXS = 600, pos = new Float32Array(MAXS * 6), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const mat = new THREE.LineBasicMaterial(), tree = new THREE.LineSegments(geo, mat); tree.position.y = -3; S.scene.add(tree);
+const up = new THREE.Vector3(0, 1, 0), tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(); let n = 0, prev = 0, sway = 0;
+function grow(p, d, len, depth, t) {
+  if (depth === 0 || n >= MAXS) return;
+  const e = tmpA.copy(d).multiplyScalar(len).add(p).clone(); pos.set([p.x, p.y, p.z, e.x, e.y, e.z], n++ * 6);
+  for (let k = 0; k < 2; k++) { const nd = d.clone().applyAxisAngle(new THREE.Vector3(Math.cos(depth * 2.1 + k * 3.14), 0, Math.sin(depth * 2.1 + k * 3.14)), 0.5 + 0.15 * Math.sin(t * 0.8 + depth)).normalize(); grow(e, nd, len * 0.72, depth - 1, t); }
+}
+GR.run(S, (dt, t) => {
+  n = 0; grow(new THREE.Vector3(0, 0, 0), up, 1.8, 7, t); geo.setDrawRange(0, n * 2); geo.attributes.position.needsUpdate = true;
+  mat.color.copy(GR.color(0, 0.6, 0.65)); tree.rotation.y += dt * 0.2; sway = Math.sin(t * 0.8);
+  const c = Math.floor(t / 1.5); if (c !== prev) { prev = c; GR.hit(48 + (c * 7) % 24, 60); }
+  GR.out(0.5 + 0.5 * sway, 0.5 + 0.5 * Math.cos(t * 0.8 + 1));
+});
+</script></body></html>

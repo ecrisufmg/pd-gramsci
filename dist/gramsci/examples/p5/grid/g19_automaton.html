@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block;width:100vw!important;height:100vh!important}</style>
+<script src="../p5.min.js"></script><script src="../px_common.js"></script></head><body>
+<script>
+// 1D cellular automaton (rule 30/90/110): click changes the rule
+PX.id = 18;
+// Virtual 640x360 (16:9) canvas stretched to the window by CSS; pixelDensity fits the bitmap to the
+// real resolution (HD 1280x720 stays sharp in raster mode; in vector mode the scale is exact).
+const VW = 640, VH = 360;
+function dens() { return Math.max(1, windowWidth / VW); }
+function setup() {
+  createCanvas(VW, VH); pixelDensity(dens()); frameRate(30);
+  colorMode(HSB, 360, 100, 100, 1); PX.onReset(init); init();
+}
+function windowResized() { pixelDensity(dens()); }
+const BG = [225, 40, 8];
+const CW = 40, CH = 22; let rows = [], rule = 90, tk = 0;
+function init() { rows = []; const r = new Array(CW).fill(0); r[CW >> 1] = 1; rows.push(r); }
+function mousePressed() { rule = [30, 90, 110, 150, 18][floor(random(5))]; init(); }
+function draw() {
+  background(...BG); tk += PX.speed;
+  if (tk >= 4) { tk = 0; const p = rows[rows.length - 1], n = p.map((_, i) => (rule >> (p[(i - 1 + CW) % CW] * 4 + p[i] * 2 + p[(i + 1) % CW])) & 1); rows.push(n); if (rows.length > CH) rows.shift(); }
+  noStroke(); fill(PX.h(0), 60, 100, 0.9); let d = 0; const cw = width / CW, ch = height / CH;
+  rows.forEach((r, j) => r.forEach((v, i) => { if (v) { rect(i * cw, j * ch, cw - 1, ch - 1); d++; } }));
+  fill(0, 0, 100, 0.6); textSize(10); text('rule ' + rule, 8, height - 6);
+  const last = rows[rows.length - 1].reduce((a, c) => a + c, 0) / CW; PX.out(d / (CW * rows.length), last);
+}
+</script></body></html>

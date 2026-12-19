@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 6;
+// Torus knot: spins and pulses, playing a note on every pulse; x/y = orientation.
+const S = GR.stage({z: 7});
+const mat = new THREE.MeshStandardMaterial({roughness: 0.3, metalness: 0.3}), m = new THREE.Mesh(new THREE.TorusKnotGeometry(1.4, 0.42, 160, 20, 2, 3), mat); S.scene.add(m);
+let prev = 0;
+GR.run(S, (dt, t) => {
+  m.rotation.x += dt * 0.5; m.rotation.y += dt * 0.8; mat.color.copy(GR.color(t * 20, 0.7, 0.5)); m.scale.setScalar(1 + 0.12 * Math.sin(t * 1.5));
+  const c = Math.floor(t * 0.9); if (c !== prev) { prev = c; GR.hit(55 + (c * 5) % 24, 70); }
+  GR.out(0.5 + 0.5 * Math.sin(m.rotation.x), 0.5 + 0.5 * Math.cos(m.rotation.y));
+});
+</script></body></html>

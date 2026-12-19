@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;background:#101418;color:#eee;font:14px sans-serif}#a{position:absolute;left:20px;top:20px}</style></head><body>
+<div id="a"></div>
+<script>
+// Named parameters: the same code works with p5.js, three.js or plain DOM.
+const label  = pd.param('text', 'hello, Pd');
+const size  = pd.param('size', 32, {min: 8, max: 120});
+const color  = pd.param('color', '#ffcc00');
+const blink = pd.param('blink', false);
+const pos  = pd.param('pos', [20, 20]);
+
+function show() {
+  const e = document.getElementById('a');
+  e.textContent = label.value; e.style.fontSize = size.value + 'px'; e.style.color = color.value;
+  e.style.left = pos.value[0] + 'px'; e.style.top = pos.value[1] + 'px';
+}
+[label, size, color, pos].forEach(p => p.onChange(show)); show();
+setInterval(() => { if (blink.value) document.getElementById('a').style.opacity ^= 1; else document.getElementById('a').style.opacity = 1; }, 300);
+// A change made in JS is also reported to Pd (outlet: "size 64")
+document.addEventListener('click', () => size.set(size.value + 8));
+pd.panel(true);
+</script></body></html>

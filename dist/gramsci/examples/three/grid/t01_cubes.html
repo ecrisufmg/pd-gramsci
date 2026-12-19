@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 0;
+// 5x5 grid of cubes: each spins at its own pace and plays a note on every half turn.
+ const S = GR.stage({z: 12});
+const SC = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81], cubes = [];
+for (let i = 0; i < 25; i++) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({roughness: 0.35}));
+  m.position.set((i % 5 - 2) * 1.8, (Math.floor(i / 5) - 2) * 1.8, 0); S.scene.add(m);
+  cubes.push({m, w: 0.4 + Math.random() * 1.2, a: Math.random() * 3, n: SC[i % SC.length], f: 0, prev: 0});
+}
+GR.onReset(() => cubes.forEach(c => { c.a = Math.random() * 3; }));
+GR.run(S, (dt, t) => {
+  let sx = 0, sy = 0;
+  cubes.forEach((c, i) => {
+    c.a += c.w * dt; c.m.rotation.set(c.a, c.a * 0.7, 0);
+    const ph = Math.floor(c.a / Math.PI); if (ph !== c.prev) { c.prev = ph; c.f = 1; GR.hit(c.n, 50 + c.w * 40); }
+    c.f *= 0.92; const s = 0.7 + c.f * 0.6; c.m.scale.set(s, s, s);
+    c.m.material.color.copy(GR.color(i * 6, 0.65, 0.35 + c.f * 0.3));
+    sx += (Math.sin(c.a) * 0.5 + 0.5) / 25; sy += c.f / 25;
+  });
+  GR.out(sx, Math.min(1, sy * 6));
+});
+</script></body></html>

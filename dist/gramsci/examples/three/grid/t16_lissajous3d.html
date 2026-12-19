@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 15;
+// 3D Lissajous with a trail; x/y = projection of the head; every crossing of the plane x=0 plays a note.
+const S = GR.stage({z: 6});
+const M = 500, pos = new Float32Array(M * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const mat = new THREE.LineBasicMaterial(), line = new THREE.Line(geo, mat); S.scene.add(line);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshBasicMaterial({color: 0xffffff})); S.scene.add(head);
+const f = (u) => [2 * Math.sin(3 * u + 1.2), 2 * Math.sin(2 * u), 2 * Math.sin(5 * u + 0.4)]; let prev = 0;
+GR.run(S, (dt, t) => {
+  for (let i = 0; i < M; i++) { const q = f(t * 0.6 - (M - 1 - i) * 0.012); pos[i*3] = q[0]; pos[i*3+1] = q[1]; pos[i*3+2] = q[2]; }
+  geo.attributes.position.needsUpdate = true; const h = f(t * 0.6); head.position.set(h[0], h[1], h[2]); mat.color.copy(GR.color(0, 0.8, 0.6)); line.rotation.y = t * 0.1; head.rotation.y = t * 0.1;
+  const sg = Math.sign(h[0]); if (sg !== prev && prev !== 0 && sg > 0) GR.hit(48 + Math.round((h[1] / 2 + 1) * 12), 70); prev = sg;
+  GR.out(0.5 + h[0] / 4, 0.5 + h[1] / 4);
+});
+</script></body></html>

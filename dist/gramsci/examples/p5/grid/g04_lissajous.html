@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block;width:100vw!important;height:100vh!important}</style>
+<script src="../p5.min.js"></script><script src="../px_common.js"></script></head><body>
+<script>
+// Lissajous: the frequency ratio changes on click
+PX.id = 3;
+// Virtual 640x360 (16:9) canvas stretched to the window by CSS; pixelDensity fits the bitmap to the
+// real resolution (HD 1280x720 stays sharp in raster mode; in vector mode the scale is exact).
+const VW = 640, VH = 360;
+function dens() { return Math.max(1, windowWidth / VW); }
+function setup() {
+  createCanvas(VW, VH); pixelDensity(dens()); frameRate(30);
+  colorMode(HSB, 360, 100, 100, 1); PX.onReset(init); init();
+}
+function windowResized() { pixelDensity(dens()); }
+const BG = [225, 40, 8];
+let ta = 0, fa = 3, fb = 2, pts = [];
+function init() { pts = []; ta = 0; }
+function mousePressed() { fa = 1 + floor(random(6)); fb = 1 + floor(random(6)); pts = []; }
+function draw() {
+  background(...BG); ta += 0.03 * PX.speed;
+  const x = width / 2 + sin(fa * ta + HALF_PI) * width * 0.42, y = height / 2 + sin(fb * ta) * height * 0.42;
+  pts.push([x, y]); if (pts.length > 260) pts.shift();
+  noFill(); stroke(PX.h(0), 60, 100, 0.9); strokeWeight(1.6); beginShape(); for (const p of pts) vertex(p[0], p[1]); endShape();
+  noStroke(); fill(PX.h(40), 40, 100); circle(x, y, 8);
+  fill(0, 0, 100, 0.6); textSize(10); text(fa + ':' + fb, 8, height - 8);
+  PX.out(x / width, 1 - y / height);
+}
+</script></body></html>

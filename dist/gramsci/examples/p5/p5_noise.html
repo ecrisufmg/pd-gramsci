@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="p5.min.js"></script></head><body>
+<script>
+// Flow field (Perlin noise). From Pd: [amp <0..1>( sets the turbulence and
+// [speed <f>( the speed. Sends "mean <x> <y>" (center of mass of the particles) at ~10 Hz.
+let ps = [], amp = 0.5, speed = 1.5, t = 0;
+function setup() {
+  createCanvas(windowWidth, windowHeight); pixelDensity(1); background(13, 16, 23);
+  for (let i = 0; i < 300; i++) ps.push(createVector(random(width), random(height)));
+  pd.onMessage((sel, ...a) => { if (sel === 'amp') amp = a[0]; if (sel === 'speed') speed = a[0]; });
+}
+function windowResized() { resizeCanvas(windowWidth, windowHeight); background(13, 16, 23); }
+function draw() {
+  noStroke(); fill(13, 16, 23, 25); rect(0, 0, width, height);
+  t += 0.003; let mx = 0, my = 0;
+  stroke(130, 190, 255, 160); strokeWeight(1.5);
+  for (const p of ps) {
+    const a = noise(p.x * 0.004, p.y * 0.004, t) * TWO_PI * (1 + amp * 3);
+    const q = p.copy(); p.add(cos(a) * speed, sin(a) * speed);
+    line(q.x, q.y, p.x, p.y);
+    if (p.x < 0 || p.x > width || p.y < 0 || p.y > height) p.set(random(width), random(height));
+    mx += p.x; my += p.y;
+  }
+  if (frameCount % 6 === 0) pd.send('mean', mx / ps.length / width, 1 - my / ps.length / height);
+}
+</script></body></html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="p5.min.js"></script></head><body>
+<script>
+// p5 + webview: XY pad. Drag to send "xy x y" (0..1) to the Pd outlet.
+// From Pd: [hue 120( sets the color; [clear( clears the trail.
+let trail = [], hue = 200;
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  pixelDensity(1);
+  colorMode(HSB, 360, 100, 100, 1);
+  noStroke();
+  window.pd.onMessage((sel, ...a) => {
+    if (sel === 'hue') hue = a[0];
+    if (sel === 'clear') trail = [];
+  });
+}
+function windowResized() { resizeCanvas(windowWidth, windowHeight); }
+function mouseDragged() { sendXY(); trail.push({x: mouseX, y: mouseY, t: 0}); }
+function mousePressed() { sendXY(); }
+function sendXY() { pd.send('xy', constrain(mouseX / width, 0, 1), constrain(1 - mouseY / height, 0, 1)); }
+function draw() {
+  background(225, 40, 8, 0.35);
+  for (let i = trail.length - 1; i >= 0; i--) {
+    const p = trail[i]; p.t += 1;
+    const a = 1 - p.t / 60;
+    if (a <= 0) { trail.splice(i, 1); continue; }
+    fill((hue + p.t * 2) % 360, 70, 100, a * 0.8);
+    circle(p.x, p.y, 8 + p.t * 0.8);
+  }
+  fill(0, 0, 100, 0.9); textSize(12);
+  text('drag: xy ' + nf(mouseX / width, 1, 2) + ' ' + nf(1 - mouseY / height, 1, 2), 10, height - 10);
+}
+</script></body></html>

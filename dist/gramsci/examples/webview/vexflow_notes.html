@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>gr.webview - VexFlow Modern Notation</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #0f131c; color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex; flex-direction: column; overflow: hidden;
+      user-select: none; -webkit-user-select: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+      background: #171d2b; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-wrap: wrap;
+    }
+    .grp {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: #101521; border: 1px solid #293347; border-radius: 7px; padding: 2px;
+    }
+    button {
+      background: transparent; color: #cbd5e1; border: 1px solid transparent;
+      border-radius: 5px; padding: 4px 9px; font-size: 11px; cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    button.pill { background: #1e2738; border-color: #32405a; color: #e2e8f0; }
+    button:hover { background: #29354d; color: #fff; }
+    button.active { background: #2563eb; color: #ffffff; border-color: #3b82f6; }
+    button.mode.active { background: #0f766e; border-color: #14b8a6; color: #fff; }
+    .info {
+      margin-left: auto; font-family: ui-monospace, monospace; font-size: 11px;
+      color: #94a3b8; background: #101521; padding: 4px 8px; border-radius: 6px;
+      border: 1px solid #253044;
+    }
+    .stage {
+      flex: 1; padding: 12px; display: flex; min-height: 0;
+    }
+    #score {
+      flex: 1; background: #fcfbf7; border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      display: flex; align-items: center; justify-content: center;
+      cursor: crosshair; padding: 8px 14px; overflow: hidden;
+    }
+    .hint {
+      padding: 5px 12px; font-size: 10.5px; color: #94a3b8;
+      background: #121722; border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <button id="btnPlay" class="pill">Play</button>
+    <button id="btnRandom" class="pill">Random</button>
+    <div class="grp">
+      <button class="mode active" data-style="standard">Standard</button>
+      <button class="mode" data-style="microtonal">Microtonal</button>
+      <button class="mode" data-style="proportional">Proportional</button>
+      <button class="mode" data-style="clusters">Clusters</button>
+      <button class="mode" data-style="nested">Nested</button>
+    </div>
+    <span class="info" id="info">BPM 120</span>
+  </div>
+  <div class="stage"><div id="score"></div></div>
+  <div class="hint">Click staff to edit pitch | Polyphonic 8-voice [clone] percussive osc~ synth</div>
+
+  <script src="vexflow.js"></script>
+  <script src="nested_score.js"></script>
+  <script>
+    (function () {
+      const VF = (window.Vex && window.Vex.Flow) ? window.Vex.Flow : window.VexFlow;
+      const scoreEl = document.getElementById('score');
+      const btnPlay = document.getElementById('btnPlay');
+      const infoEl = document.getElementById('info');
+      const styleButtons = Array.from(document.querySelectorAll('button.mode'));
+
+      const PITCHES = [
+        { key: 'c/4', midi: 60 }, { key: 'd/4', midi: 62 }, { key: 'e/4', midi: 64 },
+        { key: 'f/4', midi: 65 }, { key: 'g/4', midi: 67 }, { key: 'a/4', midi: 69 },
+        { key: 'b/4', midi: 71 }, { key: 'c/5', midi: 72 }, { key: 'd/5', midi: 74 },
+        { key: 'e/5', midi: 76 }, { key: 'f/5', midi: 77 }, { key: 'g/5', midi: 79 },
+        { key: 'a/5', midi: 81 }
+      ];
+      const MICRO_ACC = [
+        { sym: '+', offset: 0.5 },
+        { sym: 'd', offset: -0.5 },
+        { sym: '++', offset: 1.5 },
+        { sym: '#', offset: 1.0 },
+        { sym: null, offset: 0.0 }
+      ];
+      const HEAD_GLYPHS = ['', '/x2', '/d2', '/t2'];
+
+      let seq = [0, 2, 4, 7, 9, 7, 4, 2];
+      let microSeq = [0, 1, 4, 2, 0, 3, 4, 1];
+      let propTimes = [0.05, 0.14, 0.32, 0.40, 0.46, 0.66, 0.74, 0.88]; // 0..1 normalized onset positions
+      let propDurs  = [0.07, 0.15, 0.06, 0.04, 0.17, 0.06, 0.11, 0.10]; // 0..1 normalized durations
+      let style = 'standard';
+      let playIdx = -1;
+      let playing = false;
+      let bpm = 120;
+      let timer = null;
+      let propRaf = null;
+      let voiceIdx = 0;
+      let nestedTimers = [];
+      const nestedActive = new Set();
+
+      function sendNote(midi, durMs) {
+        if (window.pd && typeof window.pd.send === 'function') {
+          window.pd.send('note', voiceIdx, midi, durMs);
+          voiceIdx = (voiceIdx + 1) % 8;
+        }
+      }
+
+      function setStyle(next) {
+        if (playing && next !== style) stopPlay();
+        style = next;
+        styleButtons.forEach((b) => b.classList.toggle('active', b.dataset.style === style));
+        render();
+      }
+
+      styleButtons.forEach((b) => b.addEventListener('click', () => setStyle(b.dataset.style)));
+
+      function playNested() {
+        const events = window.NestedScore.render(VF, scoreEl, nestedActive);
+        const beat = 60000 / bpm * 2; // slow enough to hear the inner levels
+        const end = Math.max(...events.map((ev) => ev.at + ev.dur));
+        events.forEach((ev) => {
+          nestedTimers.push(setTimeout(() => {
+            const ms = Math.max(40, Math.round(ev.dur * beat * 0.9));
+            nestedActive.add(ev.id);
+            sendNote(ev.midi, ms);
+            infoEl.textContent = 'nested | MIDI ' + ev.midi;
+            render();
+            nestedTimers.push(setTimeout(() => { nestedActive.delete(ev.id); render(); }, ms));
+          }, ev.at * beat));
+        });
+        nestedTimers.push(setTimeout(() => { nestedTimers = []; playNested(); }, end * beat));
+      }
+
+      function render() {
+        scoreEl.innerHTML = '';
+        if (style === 'nested') {
+          window.NestedScore.render(VF, scoreEl, nestedActive);
+          return;
+        }
+        const w = Math.max(300, scoreEl.clientWidth - 24);
+        const h = Math.max(130, scoreEl.clientHeight - 16);
+        const renderer = new VF.Renderer(scoreEl, VF.Renderer.Backends.SVG);
+        renderer.resize(w, h);
+        const ctx = renderer.getContext();
+
+        const staveW = w - 20;
+        const staveY = Math.max(22, (h - 96) * 0.44);
+        const stave = new VF.Stave(10, staveY, staveW);
+        stave.addClef('treble');
+        if (style !== 'proportional') stave.addTimeSignature('4/4');
+        stave.setContext(ctx).draw();
+
+        if (style === 'proportional') {
+          const xStart = stave.getNoteStartX() + 12;
+          const spanW = Math.max(120, staveW - (xStart - 10) - 24);
+          const svg = scoreEl.querySelector('svg');
+
+          // Timeline ruler ticks (0s .. 4s) above the staff
+          if (svg) {
+            const rulerY = staveY + 6;
+            for (let t = 0; t <= 4; t++) {
+              const tx = xStart + (t / 4) * spanW;
+              const tk = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+              tk.setAttribute('x1', tx); tk.setAttribute('y1', rulerY - 6);
+              tk.setAttribute('x2', tx); tk.setAttribute('y2', rulerY + 2);
+              tk.setAttribute('stroke', '#94a3b8'); tk.setAttribute('stroke-width', '1');
+              svg.appendChild(tk);
+              const lb = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+              lb.setAttribute('x', tx - 4); lb.setAttribute('y', rulerY - 9);
+              lb.setAttribute('fill', '#64748b'); lb.setAttribute('font-size', '9');
+              lb.textContent = t + 's';
+              svg.appendChild(lb);
+            }
+          }
+
+          seq.forEach((pi, idx) => {
+            const pIdx = Math.max(0, Math.min(PITCHES.length - 1, pi));
+            const p = PITCHES[pIdx];
+            const sn = new VF.StaveNote({ keys: [p.key], duration: 'q' });
+            sn.setStave(stave);
+            sn.setContext(ctx);
+            sn.setStemStyle({ strokeStyle: 'none', fillStyle: 'none' });
+            if (idx === playIdx) sn.setStyle({ fillStyle: '#2563eb', strokeStyle: '#2563eb' });
+
+            const tc = new VF.TickContext();
+            tc.addTickable(sn);
+            tc.preFormat();
+            tc.setX(propTimes[idx] * spanW);
+            sn.draw();
+
+            if (svg) {
+              const ys = sn.getYs();
+              const yLine = (ys && ys.length) ? ys[0] : (staveY + 30);
+              const xHeadEnd = sn.getNoteHeadEndX();
+              const barW = Math.max(10, propDurs[idx] * spanW);
+              const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+              line.setAttribute('x1', xHeadEnd - 1);
+              line.setAttribute('y1', yLine);
+              line.setAttribute('x2', xHeadEnd + barW);
+              line.setAttribute('y2', yLine);
+              line.setAttribute('stroke', idx === playIdx ? '#2563eb' : '#1e293b');
+              line.setAttribute('stroke-width', '3');
+              line.setAttribute('stroke-linecap', 'round');
+              svg.appendChild(line);
+            }
+          });
+          return;
+        }
+
+        const notes = seq.map((pi, idx) => {
+          const pIdx = Math.max(0, Math.min(PITCHES.length - 1, pi));
+          const p = PITCHES[pIdx];
+          let keys = [p.key];
+          if (style === 'clusters') {
+            const p2 = PITCHES[Math.min(PITCHES.length - 1, pIdx + 1)];
+            const p3 = PITCHES[Math.min(PITCHES.length - 1, pIdx + 2)];
+            keys = [p.key, p2.key, p3.key];
+          }
+
+          const sn = new VF.StaveNote({ keys, duration: '8' });
+          if (style === 'microtonal') {
+            const m = MICRO_ACC[microSeq[idx] % MICRO_ACC.length];
+            if (m.sym) sn.addModifier(new VF.Accidental(m.sym), 0);
+          } else if (style === 'clusters') {
+            sn.addModifier(new VF.Articulation(idx % 2 === 0 ? 'a^' : 'a.').setPosition(VF.Modifier.Position.ABOVE), 0);
+          }
+          if (idx === playIdx) sn.setStyle({ fillStyle: '#2563eb', strokeStyle: '#2563eb' });
+          return sn;
+        });
+
+        const voice = new VF.Voice({ num_beats: 4, beat_value: 4 }).setStrict(false);
+        voice.addTickables(notes);
+        new VF.Formatter().joinVoices([voice]).format([voice], staveW - 84);
+
+        const beams = [new VF.Beam(notes.slice(0, 4)), new VF.Beam(notes.slice(4, 8))];
+        voice.draw(ctx, stave);
+        beams.forEach((b) => b.setContext(ctx).draw());
+      }
+
+      function triggerStep(idx, customDurMs) {
+        playIdx = idx % seq.length;
+        const pIdx = Math.max(0, Math.min(PITCHES.length - 1, seq[playIdx]));
+        const p = PITCHES[pIdx];
+        const durMs = customDurMs || Math.round((60000 / bpm) * 0.45);
+
+        if (style === 'microtonal') {
+          const m = MICRO_ACC[microSeq[playIdx] % MICRO_ACC.length];
+          const midi = p.midi + m.offset;
+          infoEl.textContent = style + ' | MIDI ' + midi.toFixed(1);
+          sendNote(midi, durMs);
+        } else if (style === 'clusters') {
+          const m2 = PITCHES[Math.min(PITCHES.length - 1, pIdx + 1)].midi;
+          const m3 = PITCHES[Math.min(PITCHES.length - 1, pIdx + 2)].midi;
+          infoEl.textContent = style + ' | ' + p.midi + '+' + m2 + '+' + m3;
+          sendNote(p.midi, durMs);
+          sendNote(m2, durMs);
+          sendNote(m3, durMs);
+        } else {
+          infoEl.textContent = style + ' | ' + p.key.toUpperCase().replace('/', '') + ' (' + p.midi + ')';
+          sendNote(p.midi, durMs);
+        }
+        render();
+      }
+
+      function startPlay() {
+        if (playing) return;
+        playing = true;
+        btnPlay.classList.add('active');
+        btnPlay.textContent = 'Stop';
+        if (style === 'nested') { playNested(); return; }
+        if (style === 'proportional') {
+          const cycleMs = Math.round((4 * 60000) / Math.max(40, bpm) * 2); // 4s at 120 BPM
+          let cycleStart = performance.now();
+          let nextIdx = 0;
+          const tick = (now) => {
+            if (!playing) return;
+            const elapsed = now - cycleStart;
+            const norm = elapsed / cycleMs;
+            if (norm >= 1.0) {
+              cycleStart = now;
+              nextIdx = 0;
+            } else {
+              while (nextIdx < propTimes.length && norm >= propTimes[nextIdx]) {
+                const durMs = Math.max(80, Math.round(propDurs[nextIdx] * cycleMs));
+                triggerStep(nextIdx, durMs);
+                nextIdx++;
+              }
+            }
+            propRaf = requestAnimationFrame(tick);
+          };
+          propRaf = requestAnimationFrame(tick);
+          return;
+        }
+        let step = 0;
+        triggerStep(step++);
+        timer = setInterval(() => triggerStep(step++), Math.round((60000 / bpm) * 0.5));
+      }
+
+      function stopPlay() {
+        playing = false;
+        btnPlay.classList.remove('active');
+        btnPlay.textContent = 'Play';
+        if (timer) { clearInterval(timer); timer = null; }
+        if (propRaf) { cancelAnimationFrame(propRaf); propRaf = null; }
+        nestedTimers.forEach(clearTimeout);
+        nestedTimers = [];
+        nestedActive.clear();
+        playIdx = -1;
+        render();
+      }
+
+      btnPlay.addEventListener('click', () => (playing ? stopPlay() : startPlay()));
+      document.getElementById('btnRandom').addEventListener('click', () => {
+        seq = seq.map(() => Math.floor(Math.random() * PITCHES.length));
+        microSeq = microSeq.map(() => Math.floor(Math.random() * MICRO_ACC.length));
+        const pts = Array.from({ length: seq.length }, () => 0.03 + Math.random() * 0.87).sort((a, b) => a - b);
+        propTimes = pts;
+        propDurs = pts.map((t, i) => {
+          const gap = (i < pts.length - 1 ? pts[i + 1] : 0.98) - t;
+          return Math.max(0.03, Math.min(0.18, gap * (0.45 + Math.random() * 0.45)));
+        });
+        render();
+      });
+
+      scoreEl.addEventListener('click', (e) => {
+        if (style === 'nested') return;
+        const rect = scoreEl.getBoundingClientRect();
+        const relX = (e.clientX - rect.left - 76) / Math.max(1, rect.width - 104);
+        const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+        const idx = Math.max(0, Math.min(seq.length - 1, Math.floor(relX * seq.length)));
+        const pi = Math.max(0, Math.min(PITCHES.length - 1, Math.round((0.76 - relY) * 24)));
+        seq[idx] = pi;
+        if (style === 'microtonal') microSeq[idx] = (microSeq[idx] + 1) % MICRO_ACC.length;
+        triggerStep(idx);
+      });
+
+      window.addEventListener('resize', render);
+
+      if (window.pd && typeof window.pd.onMessage === 'function') {
+        window.pd.onMessage((sel, a) => {
+          if (sel === 'play') startPlay();
+          else if (sel === 'stop') stopPlay();
+          else if (sel === 'style' && a !== undefined) setStyle(String(a));
+          else if (sel === 'random') {
+            seq = seq.map(() => Math.floor(Math.random() * PITCHES.length));
+            microSeq = microSeq.map(() => Math.floor(Math.random() * MICRO_ACC.length));
+            render();
+          } else if (sel === 'bpm' && a !== undefined) {
+            bpm = Math.max(40, Math.min(240, Number(a) || 120));
+            if (playing) { stopPlay(); startPlay(); }
+            else infoEl.textContent = 'BPM ' + bpm;
+          }
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>

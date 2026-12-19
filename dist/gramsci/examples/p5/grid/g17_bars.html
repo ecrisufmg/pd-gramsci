@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block;width:100vw!important;height:100vh!important}</style>
+<script src="../p5.min.js"></script><script src="../px_common.js"></script></head><body>
+<script>
+// Simulated spectrum analyzer (16 bars)
+PX.id = 16;
+// Virtual 640x360 (16:9) canvas stretched to the window by CSS; pixelDensity fits the bitmap to the
+// real resolution (HD 1280x720 stays sharp in raster mode; in vector mode the scale is exact).
+const VW = 640, VH = 360;
+function dens() { return Math.max(1, windowWidth / VW); }
+function setup() {
+  createCanvas(VW, VH); pixelDensity(dens()); frameRate(30);
+  colorMode(HSB, 360, 100, 100, 1); PX.onReset(init); init();
+}
+function windowResized() { pixelDensity(dens()); }
+const BG = [225, 40, 8];
+let tz = 0, bars = [];
+function init() { bars = new Array(16).fill(0); }
+function draw() {
+  background(...BG); tz += 0.03 * PX.speed; let sum = 0, mx = 0; noStroke();
+  for (let i = 0; i < 16; i++) { const t = noise(i * 0.35, tz) * (1 - i / 28); bars[i] = lerp(bars[i], t * (mouseIsPressed ? 1.6 : 1.1), 0.3);
+    const h = bars[i] * height * 0.95; fill(PX.h(i * 6), 60, 100, 0.9); rect(i * width / 16 + 2, height - h, width / 16 - 4, h); sum += bars[i]; mx = max(mx, bars[i]); }
+  PX.out(sum / 16 * 2, mx);
+}
+</script></body></html>

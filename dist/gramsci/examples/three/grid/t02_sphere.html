@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 1;
+// Sphere deformed by waves: x = mean deformation, y = maximum deformation.
+const S = GR.stage({z: 4.2});
+const geo = new THREE.IcosahedronGeometry(1, 4), base = geo.attributes.position.array.slice(), pos = geo.attributes.position;
+const mat = new THREE.MeshStandardMaterial({roughness: 0.4, flatShading: true}); const mesh = new THREE.Mesh(geo, mat); S.scene.add(mesh);
+GR.run(S, (dt, t) => {
+  let s = 0, mx = 0; const n = pos.count;
+  for (let i = 0; i < n; i++) {
+    const x = base[i*3], y = base[i*3+1], z = base[i*3+2];
+    const d = 0.28 * Math.sin(x * 3 + t * 1.7) * Math.cos(y * 2.6 - t * 1.1) + 0.18 * Math.sin(z * 4 + t * 2.3);
+    pos.setXYZ(i, x * (1 + d), y * (1 + d), z * (1 + d)); s += Math.abs(d); if (Math.abs(d) > mx) mx = Math.abs(d);
+  }
+  pos.needsUpdate = true; geo.computeVertexNormals(); mesh.rotation.y += dt * 0.3; mat.color.copy(GR.color(0, 0.7, 0.5));
+  GR.out(s / n / 0.25, mx / 0.46);
+});
+</script></body></html>

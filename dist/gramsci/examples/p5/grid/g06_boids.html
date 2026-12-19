@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block;width:100vw!important;height:100vh!important}</style>
+<script src="../p5.min.js"></script><script src="../px_common.js"></script></head><body>
+<script>
+// Boids: a flock with cohesion, alignment and separation
+PX.id = 5;
+// Virtual 640x360 (16:9) canvas stretched to the window by CSS; pixelDensity fits the bitmap to the
+// real resolution (HD 1280x720 stays sharp in raster mode; in vector mode the scale is exact).
+const VW = 640, VH = 360;
+function dens() { return Math.max(1, windowWidth / VW); }
+function setup() {
+  createCanvas(VW, VH); pixelDensity(dens()); frameRate(30);
+  colorMode(HSB, 360, 100, 100, 1); PX.onReset(init); init();
+}
+function windowResized() { pixelDensity(dens()); }
+const BG = [225, 40, 8];
+let bs = [];
+function init() { bs = []; for (let i = 0; i < 36; i++) bs.push({ p: createVector(random(width), random(height)), v: p5.Vector.random2D().mult(2) }); }
+function draw() {
+  background(BG[0], BG[1], BG[2], 0.5); let cx = 0, cy = 0;
+  for (const b of bs) {
+    const c = createVector(), a = createVector(), s = createVector(); let n = 0;
+    for (const o of bs) { if (o === b) continue; const d = p5.Vector.dist(b.p, o.p);
+      if (d < 55) { c.add(o.p); a.add(o.v); n++; if (d < 18) s.add(p5.Vector.sub(b.p, o.p)); } }
+    if (n) { c.div(n).sub(b.p).mult(0.002); a.div(n).sub(b.v).mult(0.05); b.v.add(c).add(a).add(s.mult(0.05)); }
+    if (mouseIsPressed) b.v.add(p5.Vector.sub(createVector(mouseX, mouseY), b.p).mult(0.0008));
+    b.v.limit(2.4 * PX.speed); b.p.add(b.v);
+    b.p.x = (b.p.x + width) % width; b.p.y = (b.p.y + height) % height;
+    stroke(PX.h(0), 50, 100, 0.9); strokeWeight(3); line(b.p.x, b.p.y, b.p.x - b.v.x * 3, b.p.y - b.v.y * 3);
+    cx += b.p.x; cy += b.p.y;
+  }
+  PX.out(cx / bs.length / width, 1 - cy / bs.length / height);
+}
+</script></body></html>

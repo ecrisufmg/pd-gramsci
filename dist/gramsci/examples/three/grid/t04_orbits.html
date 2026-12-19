@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<style>html,body{margin:0;overflow:hidden;background:#0d1017}canvas{display:block}</style>
+<script src="../three.min.js"></script><script src="../gr_common.js"></script></head><body>
+<script>
+GR.id = 3;
+// Orbit system: each planet plays a note when it crosses the axis; x/y = position of planet 1.
+const S = GR.stage({z: 9, y: 5, fov: 55});
+const sun = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 16), new THREE.MeshBasicMaterial({color: 0xffddaa})); S.scene.add(sun);
+const SC = [48, 52, 55, 60, 64, 67, 72], ps = [];
+for (let i = 0; i < 7; i++) {
+  const r = 1.4 + i * 0.95, ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.012, r + 0.012, 96), new THREE.MeshBasicMaterial({color: 0x334455, side: THREE.DoubleSide}));
+  ring.rotation.x = Math.PI / 2; S.scene.add(ring);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.16 + i * 0.03, 20, 14), new THREE.MeshStandardMaterial({roughness: 0.4})); S.scene.add(m);
+  ps.push({m, r, w: 1.1 / Math.sqrt(r * r * r) * 3, a: Math.random() * 6.28, n: SC[i], prev: 0, f: 0});
+}
+GR.onReset(() => ps.forEach(q => { q.a = Math.random() * 6.28; }));
+GR.run(S, (dt) => {
+  ps.forEach((q, i) => {
+    q.a += q.w * dt; q.m.position.set(Math.cos(q.a) * q.r, 0, Math.sin(q.a) * q.r);
+    const k = Math.floor(q.a / 6.2832); if (k !== q.prev) { q.prev = k; q.f = 1; GR.hit(q.n, 60 + i * 8); }
+    q.f *= 0.92; const s = 1 + q.f * 0.8; q.m.scale.set(s, s, s); q.m.material.color.copy(GR.color(i * 30, 0.7, 0.5 + q.f * 0.25));
+  });
+  const q = ps[2]; GR.out(0.5 + q.m.position.x / (2 * q.r), 0.5 + q.m.position.z / (2 * q.r));
+});
+</script></body></html>

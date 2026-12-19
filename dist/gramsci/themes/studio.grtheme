@@ -1,0 +1,12 @@
+# studio: an example of a user theme for the gr.* objects.
+# One "key value" pair per line; colors as #RRGGBB or three h s b numbers.
+# Missing keys come from the parent theme.
+parent   nord
+surface  #202428
+well     #2B3138
+accent   #F4A259
+border   #46505A
+text     #E8E6E1
+play     #8CB369
+pause    #F4E285
+rec      #BC4B51

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>gr.net.server - p5.js controller</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14161a;
+      color: #e8eaed;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas { display: block; }
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(24, 27, 32, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      backdrop-filter: blur(6px);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #d93636;
+    }
+    .dot.ok { background: #38c172; }
+    .controls {
+      pointer-events: auto;
+      display: inline-flex;
+      gap: 8px;
+    }
+    button {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(34, 38, 46, 0.9);
+      color: #e8eaed;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.active {
+      background: #d93636;
+      border-color: #ef5350;
+      color: #fff;
+    }
+    button:active { transform: translateY(1px); }
+    .footer {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: rgba(232, 234, 237, 0.65);
+      pointer-events: none;
+    }
+  </style>
+  <script src="p5.min.js"></script>
+</head>
+<body>
+  <div class="hud">
+    <div class="pill">
+      <span id="dot" class="dot"></span>
+      <span id="status">connecting...</span>
+    </div>
+    <div class="controls">
+      <button id="btnHold" type="button">hold: off</button>
+      <button id="btnClear" type="button">clear</button>
+    </div>
+  </div>
+  <div class="footer">
+    <span>X: carrier pitch (110-770 Hz) / Y: FM depth</span>
+    <span id="readout">xy 0.50 0.50 | hue 200 | trail 0.35 | rings 4</span>
+  </div>
+
+  <script>
+    const state = {
+      x: 0.5,
+      y: 0.5,
+      active: false,
+      hold: false,
+      hue: 200,
+      trail: 0.35,
+      rings: 4
+    };
+    const particles = [];
+
+    const dotEl = document.getElementById('dot');
+    const statusEl = document.getElementById('status');
+    const readoutEl = document.getElementById('readout');
+    const btnHold = document.getElementById('btnHold');
+    const btnClear = document.getElementById('btnClear');
+
+    let ws = null;
+    let lastSendMs = 0;
+
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const token = new URLSearchParams(location.search).get('token');
+      const url = proto + '//' + location.host + '/ws' + (token ? '?token=' + encodeURIComponent(token) : '');
+      ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        dotEl.classList.add('ok');
+        statusEl.textContent = 'connected (' + location.host + ')';
+      };
+
+      ws.onclose = () => {
+        dotEl.classList.remove('ok');
+        statusEl.textContent = 'reconnecting...';
+        setTimeout(connectWS, 1200);
+      };
+
+      ws.onmessage = (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch (_) { return; }
+        if (!msg || typeof msg.a !== 'string') return;
+        const v = Array.isArray(msg.v) ? msg.v : [];
+        if (msg.a === '/hue' && v.length >= 1) state.hue = ((Number(v[0]) % 360) + 360) % 360;
+        if (msg.a === '/trail' && v.length >= 1) state.trail = Math.max(0.05, Math.min(0.95, Number(v[0])));
+        if (msg.a === '/rings' && v.length >= 1) state.rings = Math.max(1, Math.min(8, Math.round(Number(v[0]))));
+        if (msg.a === '/clear') particles.length = 0;
+        if (msg.a === '/xy' && v.length >= 2) {
+          state.x = Math.max(0, Math.min(1, Number(v[0])));
+          state.y = Math.max(0, Math.min(1, Number(v[1])));
+        }
+        updateReadout();
+      };
+    }
+
+    function sendOSC(address, ...values) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ a: address, v: values }));
+      }
+    }
+
+    function updateReadout() {
+      readoutEl.textContent =
+        'xy ' + state.x.toFixed(2) + ' ' + state.y.toFixed(2) +
+        ' | hue ' + Math.round(state.hue) +
+        ' | trail ' + state.trail.toFixed(2) +
+        ' | rings ' + state.rings;
+    }
+
+    btnHold.addEventListener('click', () => {
+      state.hold = !state.hold;
+      btnHold.textContent = state.hold ? 'hold: on' : 'hold: off';
+      btnHold.classList.toggle('active', state.hold);
+      sendOSC('/gate', state.hold || state.active ? 1 : 0);
+    });
+
+    btnClear.addEventListener('click', () => {
+      particles.length = 0;
+      sendOSC('/clear', 1);
+    });
+
+    function updatePointer(px, py, forceSend) {
+      state.x = Math.max(0, Math.min(1, px / width));
+      state.y = Math.max(0, Math.min(1, 1 - py / height));
+      particles.push({
+        x: px,
+        y: py,
+        vx: (Math.random() - 0.5) * 1.8,
+        vy: (Math.random() - 0.5) * 1.8,
+        age: 0,
+        size: 12 + state.y * 28
+      });
+      if (particles.length > 160) particles.shift();
+
+      const now = performance.now();
+      if (forceSend || now - lastSendMs >= 16) {
+        lastSendMs = now;
+        sendOSC('/xy', Number(state.x.toFixed(4)), Number(state.y.toFixed(4)));
+      }
+      updateReadout();
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      pixelDensity(1);
+      colorMode(HSB, 360, 100, 100, 1);
+      connectWS();
+      updateReadout();
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+
+    function isOverUI(target) {
+      return target && target.tagName && target.tagName.toLowerCase() === 'button';
+    }
+
+    function mousePressed(e) {
+      if (e && isOverUI(e.target)) return;
+      state.active = true;
+      sendOSC('/gate', 1);
+      updatePointer(mouseX, mouseY, true);
+    }
+
+    function mouseDragged(e) {
+      if (!state.active) return;
+      if (e && isOverUI(e.target)) return;
+      updatePointer(mouseX, mouseY, false);
+    }
+
+    function mouseReleased() {
+      if (!state.active) return;
+      state.active = false;
+      if (!state.hold) sendOSC('/gate', 0);
+    }
+
+    function touchStarted(e) {
+      if (e && isOverUI(e.target)) return;
+      if (touches.length > 0) {
+        state.active = true;
+        sendOSC('/gate', 1);
+        updatePointer(touches[0].x, touches[0].y, true);
+      }
+      return false;
+    }
+
+    function touchMoved() {
+      if (state.active && touches.length > 0) {
+        updatePointer(touches[0].x, touches[0].y, false);
+      }
+      return false;
+    }
+
+    function touchEnded() {
+      if (touches.length === 0 && state.active) {
+        state.active = false;
+        if (!state.hold) sendOSC('/gate', 0);
+      }
+      return false;
+    }
+
+    function draw() {
+      background(220, 18, 9, 1 - state.trail * 0.85);
+
+      // Subtle reference grid
+      stroke(0, 0, 100, 0.06);
+      strokeWeight(1);
+      const cols = 8, rows = 6;
+      for (let i = 1; i < cols; i++) line((width / cols) * i, 0, (width / cols) * i, height);
+      for (let j = 1; j < rows; j++) line(0, (height / rows) * j, width, (height / rows) * j);
+
+      // Particles
+      noStroke();
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.age += 1;
+        const life = 1 - p.age / 55;
+        if (life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        fill((state.hue + p.age * 1.8) % 360, 75, 95, life * 0.45);
+        circle(p.x, p.y, p.size * life);
+      }
+
+      // Active cursor & harmonic rings
+      const cx = state.x * width;
+      const cy = (1 - state.y) * height;
+      const sounding = state.active || state.hold;
+
+      noFill();
+      for (let r = 1; r <= state.rings; r++) {
+        const pulse = sounding ? Math.sin(frameCount * 0.12 + r * 0.8) * 6 : 0;
+        const rad = r * (18 + state.y * 16) + pulse;
+        stroke((state.hue + r * 14) % 360, 80, 100, sounding ? 0.65 / r + 0.15 : 0.25 / r);
+        strokeWeight(sounding ? 2 : 1);
+        circle(cx, cy, rad * 2);
+      }
+
+      noStroke();
+      fill(state.hue, sounding ? 85 : 40, 100, sounding ? 0.95 : 0.55);
+      circle(cx, cy, sounding ? 14 : 10);
+    }
+  </script>
+</body>
+</html>
