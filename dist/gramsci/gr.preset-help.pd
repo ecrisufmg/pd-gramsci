@@ -61,7 +61,7 @@
 #A gr-data balloontext Only gr.* objects and externals/abstractions implementing the gr-preset API participate in presets. Plain Pure Data Vanilla objects are ignored unless connected to outlet %n0;
 #A gr-data balloontitle Scope;
 #A gr-data font default;
-#X text 886 356 Supported gr.* objects with state: slider \, rslider \, knob \, numbox \, button \, toggle \, radio \, checkbox \, tab \, ddmenu \, text \, seq \, mtx_ctl \, multislider \, filter_ctl \, nodes \, spat.2d \, spat.3d \, spat.speakers \, colorpicker \, clock \, play_ctl \, rec_ctl \, mco~ \, patchbay~ \, adc~ \, dac~ \, playlist~ \, buf~ \, movie~ \, osc \, oscil \, oscil~., f 53;
+#X text 886 356 Supported gr.* objects with state: slider \, rslider \, knob \, numbox \, button \, toggle \, radio \, checkbox \, tab \, ddmenu \, text \, seq \, mtx_ctl \, multislider \, filter_ctl \, nodes \, spat.2d \, spat.3d \, spat.speakers \, colorpicker \, clock \, play_ctl \, rec_ctl \, bus~ \, patchbay~ \, adc~ \, dac~ \, playlist~ \, buf~ \, movie~ \, osc \, oscil \, oscil~., f 53;
 #X text 886 460 Only values/contents are stored (not colors or sizes). Objects wired to inlet 0 or outlets 1/2 are excluded. @presetname <name> assigns an explicit key., f 53;
 #X obj 886 532 gr.text left @mouse @width 23 @height 27;
 #X text 1009 537 recalls, f 37;

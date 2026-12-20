@@ -294,7 +294,7 @@
 #X obj 630 670 snake~ in 4;
 #X obj 630 700 gr.amb.fromfx~;
 #X obj 780 700 -~;
-#X obj 28 739 gr.mco~ @view vu @width 520 @height 26;
+#X obj 28 739 gr.bus~ @view vu @width 520 @height 26;
 #X text 30 788 difference between the result and the original (4 channels), f 70;
 #X obj 630 750 *~ 1;
 #X obj 900 596 snake~ out 4;

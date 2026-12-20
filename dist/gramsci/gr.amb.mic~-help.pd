@@ -125,7 +125,7 @@
 #A gr-data add mics 3;
 #A gr-data boxheight 153 0;
 #X obj 886 747 gr.amb.mic~ 6;
-#X obj 886 781 gr.mco~ @view vu @width 386 @height 70;
+#X obj 886 781 gr.bus~ @view vu @width 386 @height 70;
 #X obj 28 1206 gr.panel @width 1224 @height 22 @theme light @fill surface @left solid 4 brand @label related tags: @labelsize 12 @padding 8;
 #X obj 30 1236 gr.text ambisonics @tag amb @link gr.tag.amb-help.pd @width 130 @height 22;
 #X obj 28 1270 gr.panel @width 1224 @height 22 @theme light @fill surface @left solid 4 brand @label related objects: @labelsize 12 @padding 8;
@@ -203,7 +203,7 @@
 #X msg 860 98 azi 0 0 \, azi 0 360 6000;
 #X obj 660 216 gr.amb.enc~ @ord 3;
 #X obj 660 254 gr.amb.mic~ 4 @scene \$0-mics;
-#X obj 660 290 gr.mco~ @view vu @width 560 @height 90;
+#X obj 660 290 gr.bus~ @view vu @width 560 @height 90;
 #X connect 7 0 11 0;
 #X connect 8 0 9 0;
 #X connect 9 0 10 0;

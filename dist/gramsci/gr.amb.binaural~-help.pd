@@ -458,7 +458,7 @@
 #X obj 1180 804 print decoder;
 #X obj 630 828 gr.dac~ 1 @width 144 @mute 1;
 #X obj 1090 828 gr.dac~ 1 @width 144 @mute 1;
-#X obj 920 940 gr.mco~ @all 1 @expanded 1 @view vu @width 430 @height 90;
+#X obj 920 940 gr.bus~ @all 1 @expanded 1 @view vu @width 430 @height 90;
 #X connect 7 0 8 0;
 #X connect 10 0 15 0;
 #X connect 13 0 15 1;

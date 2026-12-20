@@ -36,7 +36,7 @@
 #X obj 458 950 gr.amb.dec~ @scene \$0-room;
 #X obj 458 1165 *~ 0;
 #X obj 510 1162 tgl 19 0 empty empty sound 0 -8 0 10 #fcfcfc #000000 #000000 0 1;
-#X obj 458 1201 gr.mco~ @all 1 @expanded 1 @view vu @width 360 @height 90;
+#X obj 458 1201 gr.bus~ @all 1 @expanded 1 @view vu @width 360 @height 90;
 #X obj 884 230 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label real and imaginary speakers @labelsize 12 @padding 8;
 #X text 886 260 This object only describes the speakers: it makes no sound. The decoder plays them (Ambisonics) \, the panners compute gains for them (VBAP \, DBAP) and draw them., f 53;
 #X text 886 332 Real speakers are directional boxes with drop-lines to the horizontal plane and optional spokes. Imaginary speakers (AllRAD uses them to close domes or rings) are hollow diamonds., f 53;
@@ -240,7 +240,7 @@
 #X obj 630 784 print DECODER;
 #X obj 630 818 *~ 0;
 #X obj 682 815 tgl 19 0 empty empty sound 0 -8 0 10 #fcfcfc #000000 #000000 0 1;
-#X obj 630 854 gr.mco~ @all 1 @expanded 1 @view vu @width 380 @height 90;
+#X obj 630 854 gr.bus~ @all 1 @expanded 1 @view vu @width 380 @height 90;
 #X obj 630 960 gr.dac~ 1 @width 220 @mute 1;
 #X connect 15 0 25 0;
 #X connect 16 0 25 0;

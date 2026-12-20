@@ -65,7 +65,7 @@
 #X obj 658 880 print decoder;
 #X obj 458 962 *~ 0;
 #X obj 510 959 tgl 19 0 empty empty sound 0 -8 0 10 #fcfcfc #000000 #000000 0 1;
-#X obj 458 996 gr.mco~ @all 1 @expanded 1 @view vu @width 370 @height 90;
+#X obj 458 996 gr.bus~ @all 1 @expanded 1 @view vu @width 370 @height 90;
 #X obj 884 230 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label methods \, weights & tabs @labelsize 12 @padding 8;
 #X text 886 260 allrad (default): All-Round Ambisonic Decoding \, good for irregular layouts and domes \; holes of the layout are closed with imaginary speakers., f 53;
 #X text 886 332 sad: sampling decoder \, for regular layouts. vmic: one virtual microphone per speaker., f 53;
@@ -370,7 +370,7 @@
 #X obj 920 910 print decoder;
 #X obj 630 1086 *~ 0;
 #X obj 682 1083 tgl 19 0 empty empty sound 0 -8 0 10 #fcfcfc #000000 #000000 0 1;
-#X obj 630 1120 gr.mco~ @all 1 @expanded 1 @view vu @width 580 @height 90;
+#X obj 630 1120 gr.bus~ @all 1 @expanded 1 @view vu @width 580 @height 90;
 #X obj 630 1226 gr.dac~ 1 @width 220 @mute 1;
 #X connect 9 0 18 0;
 #X connect 10 0 18 0;
@@ -512,7 +512,7 @@
 #X obj 900 874 print decoder;
 #X obj 630 1050 *~ 0;
 #X obj 682 1047 tgl 19 0 empty empty sound 0 -8 0 10 #fcfcfc #000000 #000000 0 1;
-#X obj 630 1084 gr.mco~ @all 1 @expanded 1 @view vu @width 580 @height 90;
+#X obj 630 1084 gr.bus~ @all 1 @expanded 1 @view vu @width 580 @height 90;
 #X obj 630 1190 gr.dac~ 1 @width 220 @mute 1;
 #X connect 42 0 49 0;
 #X connect 43 0 49 0;
@@ -693,7 +693,7 @@
 #X obj 940 1387 print decoder;
 #X obj 690 1563 *~ 0;
 #X obj 742 1560 tgl 19 0 empty empty sound 0 -8 0 10 #fcfcfc #000000 #000000 0 1;
-#X obj 690 1597 gr.mco~ @all 1 @expanded 1 @view vu @width 370 @height 90;
+#X obj 690 1597 gr.bus~ @all 1 @expanded 1 @view vu @width 370 @height 90;
 #X connect 111 0 114 0;
 #X connect 112 0 114 0;
 #X connect 113 0 114 0;
@@ -760,7 +760,7 @@
 #X obj 320 950 print align_dec;
 #X obj 30 1032 *~ 0;
 #X obj 82 1029 tgl 19 0 empty empty sound 0 -8 0 10 #fcfcfc #000000 #000000 0 1;
-#X obj 30 1066 gr.mco~ @all 1 @expanded 1 @view vu @width 600 @height 90;
+#X obj 30 1066 gr.bus~ @all 1 @expanded 1 @view vu @width 600 @height 90;
 #X obj 688 64 gr.panel @width 544 @height 22 @theme light @fill surface @left solid 4 brand @label a small dome @labelsize 12 @padding 8;
 #X text 690 94 Five speakers around and one at the top. Start the player and the sound toggle \; compare the sound below the floor (elev 0 -45 200) with imaggain 0 and 1., f 75;
 #X msg 690 150 speakers 0 0 72 0 144 0 -144 0 -72 0 0 90;
@@ -790,7 +790,7 @@
 #X obj 1120 714 print decoder;
 #X obj 690 890 *~ 0;
 #X obj 742 887 tgl 19 0 empty empty sound 0 -8 0 10 #fcfcfc #000000 #000000 0 1;
-#X obj 690 924 gr.mco~ @all 1 @expanded 1 @view vu @width 370 @height 90;
+#X obj 690 924 gr.bus~ @all 1 @expanded 1 @view vu @width 370 @height 90;
 #X connect 21 0 20 0;
 #X connect 22 0 20 0;
 #X connect 23 0 26 0;
@@ -883,7 +883,7 @@
 #X obj 940 698 print decoder;
 #X obj 690 780 *~ 0;
 #X obj 742 777 tgl 19 0 empty empty sound 0 -8 0 10 #fcfcfc #000000 #000000 0 1;
-#X obj 690 814 gr.mco~ @all 1 @expanded 1 @view vu @width 370 @height 90;
+#X obj 690 814 gr.bus~ @all 1 @expanded 1 @view vu @width 370 @height 90;
 #X connect 18 0 21 0;
 #X connect 19 0 21 0;
 #X connect 20 0 21 0;

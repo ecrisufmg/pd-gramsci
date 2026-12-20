@@ -1,11 +1,6 @@
 /**
  * @file bus_tilde.cpp
- * @brief gr.bus~ (aliases gr.mco~ and gr.mci~) - unified multichannel router and mixer
- *
- * One source file compiled under three names:
- *   gr.bus~   (GR_BUS_KIND=0, default @side in, configurable @side in|out)
- *   gr.mco~  (GR_BUS_KIND=1, default @side in: selects channels from a multichannel input to outputs)
- *   gr.mci~  (GR_BUS_KIND=2, default @side out: places input channels into selected channels of a bus)
+ * @brief gr.bus~ - unified multichannel router and mixer
  *
  * Channels count from 0. Two sides (@side):
  *   in   selects "count" channels from the input starting at "first" (or "all 1"), then routes them
@@ -23,16 +18,9 @@
 
 #include <cstring>
 
-#ifndef GR_BUS_KIND
-#define GR_BUS_KIND 0
-#endif
-
-enum { kBus = 0, kMco = 1, kMci = 2 };
-
-template <int Kind>
-class GrBus : public gramsci::Object<GrBus<Kind>> {
+class GrBus : public gramsci::Object<GrBus> {
 public:
-    using Base = gramsci::Object<GrBus<Kind>>;
+    using Base = gramsci::Object<GrBus>;
     using Base::hdr;
     using Base::repaint;
     using Base::stateMutex;
@@ -71,15 +59,15 @@ public:
     enum View { Numbers = 0, Vu = 1, Wave = 2 };
     enum Side { SideIn = 0, SideOut = 1 };
 
-    static constexpr const char* kName = Kind == kMco ? "gr.mco~" : Kind == kMci ? "gr.mci~" : "gr.bus~";
+    static constexpr const char* kName = "gr.bus~";
 
     // routing (changed on Pd's thread, which also runs the DSP)
-    int side = Kind == kMci ? SideOut : SideIn;
+    int side = SideIn;
     int first = 0;
     int count = 2;
     bool all = false;
     bool mix = false;
-    int outs = Kind == kMci ? 8 : 2;   // SideIn: mix output count; SideOut: bus width
+    int outs = 2;   // SideIn: mix output count; SideOut: bus width
     int step = 0;                      // 0 = selection size
     bool wrap = true;
     int norm = 0;                      // 0 power, 1 average, 2 none
@@ -186,7 +174,7 @@ public:
         ch_mute.assign(kMaxChan, 0);
         ch_solo.assign(kMaxChan, 0);
 
-        const std::string sd = p.getString("side", Kind == kMci ? "out" : "in");
+        const std::string sd = p.getString("side", "in");
         const auto sideFloats = p.getFloatList("side");
         auto pos = [&](size_t idx, float def) -> float {
             if (p.positionalCount() > 0) return p.getPositionalFloat(idx, def);
@@ -1345,21 +1333,7 @@ private:
     }
 };
 
-#if GR_BUS_KIND == 1
-extern "C" void setup_gr0x2emco_tilde(void) {
-    GrBus<kMco>::registerClass("gr.mco~", true, CLASS_DEFAULT | CLASS_MULTICHANNEL);
-    class_sethelpsymbol(GrBus<kMco>::pdClass(), gensym("gr.bus~"));
-}
-extern "C" void setup_gr0x2emco0x7e(void) { setup_gr0x2emco_tilde(); }
-#elif GR_BUS_KIND == 2
-extern "C" void setup_gr0x2emci_tilde(void) {
-    GrBus<kMci>::registerClass("gr.mci~", true, CLASS_DEFAULT | CLASS_MULTICHANNEL);
-    class_sethelpsymbol(GrBus<kMci>::pdClass(), gensym("gr.bus~"));
-}
-extern "C" void setup_gr0x2emci0x7e(void) { setup_gr0x2emci_tilde(); }
-#else
 extern "C" void setup_gr0x2ebus_tilde(void) {
-    GrBus<kBus>::registerClass("gr.bus~", true, CLASS_DEFAULT | CLASS_MULTICHANNEL);
+    GrBus::registerClass("gr.bus~", true, CLASS_DEFAULT | CLASS_MULTICHANNEL);
 }
 extern "C" void setup_gr0x2ebus0x7e(void) { setup_gr0x2ebus_tilde(); }
-#endif

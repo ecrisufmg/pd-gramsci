@@ -57,7 +57,7 @@
 #A gr-data add info : bang : info;
 #X obj 630 602 gr.spat.pan~ stereo vbap @scene \$0-pan;
 #X obj 930 602 print PAN;
-#X obj 630 636 gr.mco~ @all 1 @expanded 1 @view vu @width 580 @height 90;
+#X obj 630 636 gr.bus~ @all 1 @expanded 1 @view vu @width 580 @height 90;
 #X obj 630 740 gr.dac~ 1 2 @width 220 @mute 1;
 #X obj 864 752 gr.text Unmute! @balloon note @tail left @width 100;
 #X obj 28 940 gr.panel @width 1224 @height 22 @theme light @fill surface @left solid 4 brand @label related tags: @labelsize 12 @padding 8;
@@ -418,7 +418,7 @@
 #A gr-data add info;
 #A gr-data boxheight 176 0;
 #X obj 630 946 gr.spat.pan~ quad vbap;
-#X obj 630 980 gr.mco~ @all 1 @expanded 1 @view vu @width 580 @height 90;
+#X obj 630 980 gr.bus~ @all 1 @expanded 1 @view vu @width 580 @height 90;
 #X obj 630 1086 gr.dac~ 1 @width 220 @mute 1;
 #X obj 870 1086 print PAN;
 #X connect 8 0 9 0;
@@ -795,7 +795,7 @@
 #A gr-data add dump;
 #A gr-data boxheight 176 0;
 #X obj 630 992 gr.spat.pan~ dome vbap;
-#X obj 630 1026 gr.mco~ @all 1 @expanded 1 @view vu @width 580 @height 90;
+#X obj 630 1026 gr.bus~ @all 1 @expanded 1 @view vu @width 580 @height 90;
 #X obj 630 1132 gr.dac~ 1 @width 220 @mute 1;
 #X obj 870 1132 print PAN;
 #X connect 7 0 8 0;
@@ -1169,7 +1169,7 @@
 #A gr-data add info;
 #A gr-data boxheight 176 0;
 #X obj 630 946 gr.spat.pan~ vbap @scene \$0-room;
-#X obj 630 980 gr.mco~ @all 1 @expanded 1 @view vu @width 580 @height 90;
+#X obj 630 980 gr.bus~ @all 1 @expanded 1 @view vu @width 580 @height 90;
 #X obj 630 1086 gr.dac~ 1 @width 220 @mute 1;
 #X obj 870 1086 print PAN;
 #X connect 8 0 9 0;
@@ -1291,7 +1291,7 @@
 #A gr-data add dump;
 #A gr-data boxheight 291 0;
 #X obj 630 1834 gr.spat.pan~ quad vbap;
-#X obj 630 1868 gr.mco~ @all 1 @expanded 1 @view vu @width 580 @height 90;
+#X obj 630 1868 gr.bus~ @all 1 @expanded 1 @view vu @width 580 @height 90;
 #X obj 630 1974 gr.dac~ 1 @width 220 @mute 1;
 #X obj 870 1974 print PAN;
 #X connect 15 0 19 0;

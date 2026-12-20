@@ -197,7 +197,7 @@
 #X obj 30 6 gr.text @text ← overview @fontsize 11 @width 98 @height 22 @align center @send \$0-tabset @sendval 0 @theme light;
 #X obj 28 64 gr.panel @width 564 @height 22 @theme light @fill surface @left solid 4 brand @label one shifter per channel @labelsize 12 @padding 8;
 #X text 30 94 A multichannel signal goes through with every channel shifted by the same amount and processed on its own (no phase link between channels). The object reports channels <n> when the DSP starts., f 78;
-#X text 30 150 For other shifts per channel use one [gr.shift~] per channel \, or take the channels apart with [gr.mco~ @split 1]., f 78;
+#X text 30 150 For other shifts per channel use one [gr.shift~] per channel \, or take the channels apart with [gr.bus~ @split 1]., f 78;
 #X obj 628 64 gr.panel @width 584 @height 22 @theme light @fill surface @left solid 4 brand @label a stereo sample \, two channels @labelsize 12 @padding 8;
 #X msg 630 98 3;
 #X msg 668 98 7;
@@ -214,7 +214,7 @@
 #X msg 990 274 setsymbol women_ah_48k_stereo.wav;
 #X obj 630 308 gr.shift~ 3 @mode pv @width 260 @height 26;
 #X obj 910 308 print SHIFT;
-#X obj 630 354 gr.mco~ 2 @all 1 @mode mix @outs 2 @width 240 @height 26;
+#X obj 630 354 gr.bus~ 2 @all 1 @mode mix @outs 2 @width 240 @height 26;
 #X obj 630 394 gr.dac~ 1 2 @width 220 @mute 1;
 #X obj 630 132 gr.ddmenu @populate examples/audios @types wav mp3 @maxvisible 8 @width 340 @placeholder choose\ a\ sample;
 #X connect 14 0 12 0;

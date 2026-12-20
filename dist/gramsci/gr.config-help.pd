@@ -185,7 +185,7 @@
 #X connect 24 0 25 0;
 #X connect 25 0 0 3;
 #X restore 886 1128 pd level-source;
-#X obj 886 1156 gr.mco~ 4 @expanded 1 @view vu @width 386 @height 90;
+#X obj 886 1156 gr.bus~ 4 @expanded 1 @view vu @width 386 @height 90;
 #N canvas 80 80 250 260 view-source 0;
 #X obj 20 200 snake~ in 1;
 #X obj 20 230 outlet~;

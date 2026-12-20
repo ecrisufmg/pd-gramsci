@@ -219,9 +219,8 @@ pt-BR = "matriz de roteamento com fade de entrada e saída por conexão."
 
 [[category.object]]
 name = "gr.bus~"
-en = "unified multichannel router and mixer (@side in|out, @ins N, @split 1, per-channel gain/mute/solo; aliases gr.mco~, gr.mci~)."
+en = "unified multichannel router and mixer (@side in|out, @ins N, @split 1, per-channel gain/mute/solo)."
 pt-BR = "roteador e mixer multicanal (@side in|out, @ins N, @split 1, ganho/mute/solo por canal)."
-aliases = ["gr.mci~", "gr.mco~"]
 
 [[category.object]]
 name = "gr.send~"

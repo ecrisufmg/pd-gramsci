@@ -131,7 +131,7 @@
 #X obj 660 332 gr.amb.rot~ @ord 1;
 #X obj 660 366 gr.amb.binaural~;
 #X obj 660 428 gr.dac~ 1 @width 144 @mute 1;
-#X obj 860 366 gr.mco~ @view vu @width 360 @height 70;
+#X obj 860 366 gr.bus~ @view vu @width 360 @height 70;
 #X connect 14 0 18 0;
 #X connect 15 0 16 0;
 #X connect 16 0 17 0;

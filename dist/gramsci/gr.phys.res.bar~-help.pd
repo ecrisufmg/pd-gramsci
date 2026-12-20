@@ -291,7 +291,7 @@
 #X msg 230 641 0 0 \, 1 45 \, 2 90 \, 3 135 \, 4 180 \, 5 225 \, 6 270 \, 7 315, f 30;
 #X obj 30 699 gr.amb.enc~ 3 8;
 #X obj 30 735 gr.amb.binaural~ 3;
-#X obj 30 797 gr.mco~ 2 @split 1;
+#X obj 30 797 gr.bus~ 2 @split 1;
 #X obj 30 837 gr.dac~ 1 2 @mute 1 @width 220;
 #X obj 258 837 gr.sonogram~ @buffer 96000 @width 158 @height 102;
 #X connect 4 0 7 0;

@@ -36,7 +36,7 @@
 #X floatatom 205 764 6 -90 90 0 - - - 0;
 #X floatatom 280 764 6 0 20 0 - - - 0;
 #X obj 30 796 gr.amb.enc~ @ord 3;
-#X obj 30 828 gr.mco~ @all 1 @expanded 1 @view vu @width 370 @height 84;
+#X obj 30 828 gr.bus~ @all 1 @expanded 1 @view vu @width 370 @height 84;
 #X obj 30 928 gr.dac~ 1 2 @width 144 @mute 1;
 #X obj 456 230 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label normalizations & distance (2nd order) @labelsize 12 @padding 8;
 #X text 458 260 Compare SN3D \, N3D and MaxN \, and inspect radial attenuation inside and outside rho = 1., f 53;
@@ -63,7 +63,7 @@
 #X obj 458 662 snake~ out 2;
 #X obj 458 718 *~ 0.25;
 #X obj 458 748 gr.amb.enc~ @ord 2 @norm sn3d;
-#X obj 458 780 gr.mco~ @all 1 @expanded 1 @view vu @width 360 @height 80;
+#X obj 458 780 gr.bus~ @all 1 @expanded 1 @view vu @width 360 @height 80;
 #X obj 884 230 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label ACN order \, coordinates & tabs @labelsize 12 @padding 8;
 #X text 886 260 Each Ambisonic order (0..8) produces (ord + 1)^2 channels in ACN order (e.g. order 1 = 4 \, order 2 = 9 \, order 3 = 16 \, order 8 = 81)., f 53;
 #X text 886 316 Angles follow IEM / shoat conventions: azimuth 0 is front and +90 is left \; elevation +90 is up., f 53;
@@ -417,7 +417,7 @@
 #X restore 630 630 pd listen, f 16;
 #X obj 630 668 gr.amb.binaural~;
 #X obj 920 668 gr.amb.dec~ cube;
-#X obj 630 702 gr.mco~ @all 1 @expanded 1 @view vu @width 580 @height 90;
+#X obj 630 702 gr.bus~ @all 1 @expanded 1 @view vu @width 580 @height 90;
 #X obj 630 808 gr.dac~ 1 @width 144 @mute 1;
 #X obj 920 808 gr.dac~ 1 @width 220 @mute 1;
 #X connect 8 0 14 0;
@@ -475,7 +475,7 @@
 #X msg 882 370 rho all 1 500;
 #X msg 991 370 reset;
 #X obj 580 400 gr.amb.enc~ @ord 2;
-#X obj 580 432 gr.mco~ @all 1 @expanded 1 @view vu @width 380 @height 84;
+#X obj 580 432 gr.bus~ @all 1 @expanded 1 @view vu @width 380 @height 84;
 #X obj 580 532 gr.dac~ 1 2 @width 144 @mute 1;
 #X connect 9 0 10 0;
 #X connect 13 0 11 0;
@@ -508,7 +508,7 @@
 #X obj 760 146 gr.oscil~ -0.25 @shape phs @range -180 180;
 #X obj 760 174 snake~ in 2;
 #X obj 580 210 gr.amb.enc~ @ord 1 @sig;
-#X obj 580 242 gr.mco~ @all 1 @expanded 1 @view vu @width 360 @height 80;
+#X obj 580 242 gr.bus~ @all 1 @expanded 1 @view vu @width 360 @height 80;
 #X obj 580 338 gr.dac~ 1 2 @width 144 @mute 1;
 #X connect 8 0 10 0;
 #X connect 9 0 10 1;
@@ -544,7 +544,7 @@
 #X obj 630 174 osc~ 300;
 #X obj 630 200 *~ 0.25;
 #X obj 630 230 gr.amb.enc~ @ord 2 @norm sn3d;
-#X obj 630 262 gr.mco~ @all 1 @expanded 1 @view vu @width 380 @height 84;
+#X obj 630 262 gr.bus~ @all 1 @expanded 1 @view vu @width 380 @height 84;
 #X obj 630 362 gr.dac~ 1 2 @width 144 @mute 1;
 #X connect 21 0 22 0;
 #X connect 22 0 23 0;

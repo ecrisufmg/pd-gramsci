@@ -27,7 +27,7 @@
 #X msg 97 522 info;
 #X obj 30 552 gr.amb.conv~ ambix fuma;
 #X obj 270 586 print conv;
-#X obj 30 614 gr.mco~ @view vu @width 386 @height 70;
+#X obj 30 614 gr.bus~ @view vu @width 386 @height 70;
 #X obj 456 230 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label order @labelsize 12 @padding 8;
 #X text 458 260 A source at order 5. ord 2 truncates to 9 channels \; use 2 keeps 36 channels and silences the degrees above 2 \; the width of the source grows as the order falls., f 53;
 #X msg 458 332 azi 0 40;

@@ -115,7 +115,7 @@
 #X text 52 1015 gr.patchbay~, f 18;
 #X text 156 1015 signal routing matrix with per-connection fade in and fade out., f 36;
 #X text 52 1067 gr.bus~, f 18;
-#X text 156 1067 unified multichannel router and mixer (@side in|out \, @ins N \, @split 1 \, per-channel gain/mute/solo \; aliases gr.mco~ \, gr.mci~)., f 36;
+#X text 156 1067 unified multichannel router and mixer (@side in|out \, @ins N \, @split 1 \, per-channel gain/mute/solo)., f 36;
 #X obj 456 842 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label Buffers \, files & video @labelsize 12 @padding 8;
 #X text 480 871 gr.buf~, f 18;
 #X text 584 871 multichannel audio buffer: waveform \, load \, record \, play \, select., f 36;
