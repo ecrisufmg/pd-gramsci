@@ -148,10 +148,6 @@ public:
         const int maxCh = static_cast<int>(GRAMSCI_WEBVIEW_AUDIO_CHANNELS);
         audioIn_ = std::clamp(static_cast<int>(parser.getFloat("in", 0.0f)), 0, maxCh);
         audioOut_ = std::clamp(static_cast<int>(parser.getFloat("out", 0.0f)), 0, maxCh);
-#if !defined(__APPLE__) && !defined(_WIN32)
-        if (audioIn_ || audioOut_)
-            pd_error(&hdr.pd, "[gr.webview] @in and @out are only supported on macOS and Windows for now");
-#endif
         if (audioIn_ || audioOut_) createDspOutlets(audioOut_ ? 1 : 0, 1);
         else createOutlets(1);
         msgOut_ = audioOut_ ? 1 : 0;

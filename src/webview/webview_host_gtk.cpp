@@ -3,11 +3,12 @@
  * @brief Helper process of [gr.webview] on Linux: WebKitGTK (webkit2gtk-4.1, GTK3) with frame capture
  *
  * Same protocol as webview_host.mm (macOS): commands as lines on stdin (URL, FILE, HTML, JS, BACK, FORWARD,
- * RELOAD, SIZE, FPS, OUT, MOUSE, QUIT), replies on stdout (URL, TITLE, OUTLET, ERR) and BGRA frames in shared
- * memory (webview_shm.h). The page lives in a GtkOffscreenWindow (nothing shows on screen) and the frames come
- * from webkit_web_view_get_snapshot (premultiplied cairo ARGB32, that is, BGRA in little-endian).
+ * RELOAD, SIZE, FPS, OUT, MOUSE, POPOUT, SYNC_POPOUT, FULLSCREEN, QUIT), replies on stdout (URL, TITLE, OUTLET, ERR), BGRA frames and the audio
+ * rings of @in/@out in shared memory (webview_shm.h; the page side is gr_audio_tap.h). The page lives in a GtkOffscreenWindow (nothing shows on screen) and the frames come
+ * from webkit_web_view_get_snapshot (premultiplied cairo ARGB32, that is, BGRA in little-endian). POPOUT moves
+ * that same view into a real window (so the page keeps its state) and back when the window closes.
  *
- * Usage: webview_host <width> <height> <shm_path> <fps>
+ * Usage: webview_host <width> <height> <shm_path> <fps> [<audio in> <audio out>]
  * Needs a graphical session (Wayland or X11). Uses X11 (XWayland included) when there is one: on Wayland, the
  * offscreen window of GTK3 has no OpenGL context and the WebKit DMA-BUF renderer aborts the process.
  */
@@ -28,7 +29,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
+#include "gr_audio_tap.h"
 #include "gr_params.h"
 #include "webview_shm.h"
 
@@ -49,6 +52,16 @@ guint gTimer = 0;
 FILE* gOut = nullptr;                      // the protocol stdout (fd 1 becomes stderr)
 std::string gInput;                        // bytes of stdin without a line ending yet
 pid_t gParent = 0;
+
+int gAudioIn = 0, gAudioOut = 0;                   // @in, @out
+WebViewAudioRing* gRingOut = nullptr;              // page to Pure Data
+WebViewAudioRing* gRingIn = nullptr;               // Pure Data to page
+bool gPageReady = false;                           // a document is loaded (window.__grAudioIn may exist)
+
+GtkWidget* gExtWindow = nullptr;                   // the external window (POPOUT), created on first use
+bool gPopoutActive = false;                        // the view lives in gExtWindow
+bool gSyncPopout = false;                          // while popped out, keep publishing frames to the patch
+bool gExtFullscreen = false;
 
 int clampDim(int v, int hi) { return std::min(std::max(32, v), hi); }
 
@@ -163,6 +176,7 @@ void onSnapshot(GObject* source, GAsyncResult* result, gpointer) {
 
 gboolean captureFrame(gpointer) {
     if (gSnapshotInFlight || !gWeb || !gShm) return G_SOURCE_CONTINUE;
+    if (gPopoutActive && !gSyncPopout) return G_SOURCE_CONTINUE;   // the patch keeps the last frame
     const uint32_t curSeq = gShm->seq.load(std::memory_order_relaxed);
     const uint32_t ackSeq = gShm->ack_seq.load(std::memory_order_acquire);
     if (curSeq != ackSeq) {                     // the external has not consumed the last frame yet
@@ -181,9 +195,162 @@ void startTimer(double fps) {
     gTimer = g_timeout_add(static_cast<guint>(std::max(1.0, 1000.0 / std::max(2.0, fps))), captureFrame, nullptr);
 }
 
+// ----------------------------------------------------------------------------- external window (POPOUT)
+// Moves the one live view between the offscreen window and gExtWindow (a widget keeps its page when reparented)
+void moveView(GtkWidget* to) {
+    GtkWidget* web = GTK_WIDGET(gWeb);
+    GtkWidget* from = gtk_widget_get_parent(web);
+    if (from == to) return;
+    g_object_ref(web);
+    if (from) gtk_container_remove(GTK_CONTAINER(from), web);
+    gtk_container_add(GTK_CONTAINER(to), web);
+    g_object_unref(web);
+}
+
+void restoreViewToPatch() {
+    gPopoutActive = false;
+    gExtFullscreen = false;
+    moveView(gWindow);
+    gtk_widget_set_size_request(GTK_WIDGET(gWeb), gViewW, gViewH);
+    gtk_widget_show(GTK_WIDGET(gWeb));
+}
+
+void closePopout() {
+    if (gExtWindow) gtk_widget_hide(gExtWindow);
+    if (gPopoutActive) restoreViewToPatch();
+}
+
+void setExtFullscreen(bool on) {
+    if (!gExtWindow) return;
+    if (on) gtk_window_fullscreen(GTK_WINDOW(gExtWindow));
+    else gtk_window_unfullscreen(GTK_WINDOW(gExtWindow));
+}
+
+void ensureExtWindow() {
+    if (gExtWindow) return;
+    gExtWindow = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_default_size(GTK_WINDOW(gExtWindow), 960, 640);
+    gtk_window_set_position(GTK_WINDOW(gExtWindow), GTK_WIN_POS_CENTER);
+
+    GtkWidget* bar = gtk_header_bar_new();
+    gtk_header_bar_set_title(GTK_HEADER_BAR(bar), "gr.webview");
+    gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(bar), TRUE);
+    GtkWidget* fs = gtk_button_new_from_icon_name("view-fullscreen-symbolic", GTK_ICON_SIZE_BUTTON);
+    gtk_widget_set_tooltip_text(fs, "Fullscreen (F11)");
+    g_signal_connect(fs, "clicked", G_CALLBACK(+[](GtkButton*, gpointer) { setExtFullscreen(!gExtFullscreen); }), nullptr);
+    gtk_header_bar_pack_end(GTK_HEADER_BAR(bar), fs);
+    gtk_window_set_titlebar(GTK_WINDOW(gExtWindow), bar);
+    gtk_widget_show_all(bar);
+
+    // closing only hides it: the view goes back to the patch
+    g_signal_connect(gExtWindow, "delete-event", G_CALLBACK(+[](GtkWidget*, GdkEvent*, gpointer) -> gboolean {
+        closePopout();
+        return TRUE;
+    }), nullptr);
+    g_signal_connect(gExtWindow, "window-state-event",
+                     G_CALLBACK(+[](GtkWidget*, GdkEventWindowState* ev, gpointer) -> gboolean {
+                         gExtFullscreen = (ev->new_window_state & GDK_WINDOW_STATE_FULLSCREEN) != 0;
+                         return FALSE;
+                     }), nullptr);
+    // Ctrl+W closes, F11 and Esc (out of fullscreen) as in browsers; anything else goes to the page
+    g_signal_connect(gExtWindow, "key-press-event", G_CALLBACK(+[](GtkWidget*, GdkEventKey* ev, gpointer) -> gboolean {
+        const bool ctrl = (ev->state & GDK_CONTROL_MASK) != 0;
+        if (ctrl && (ev->keyval == GDK_KEY_w || ev->keyval == GDK_KEY_W)) {
+            closePopout();
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_F11) {
+            setExtFullscreen(!gExtFullscreen);
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_Escape && gExtFullscreen) {
+            setExtFullscreen(false);
+            return TRUE;
+        }
+        return FALSE;
+    }), nullptr);
+}
+
+void openPopout() {
+    ensureExtWindow();
+    gPopoutActive = true;
+    gtk_widget_set_size_request(GTK_WIDGET(gWeb), -1, -1);   // follows the window
+    moveView(gExtWindow);
+    gtk_widget_show_all(gExtWindow);
+    gtk_window_present(GTK_WINDOW(gExtWindow));
+    gtk_widget_grab_focus(GTK_WIDGET(gWeb));
+}
+
 // ----------------------------------------------------------------------------- comandos
 void runJS(const char* js) {
     webkit_web_view_evaluate_javascript(gWeb, js, -1, nullptr, nullptr, nullptr, nullptr, nullptr);
+}
+
+// ----------------------------------------------------------------------------- page audio (@out N, @in N)
+// {type: 'audio', id, rate, data}: one block of interleaved floats (base64) from a page. Only one source at a
+// time is written: the first to play, until it has been quiet for half a second.
+void writeAudio(JSCValue* msg) {
+    static std::string source;
+    static std::chrono::steady_clock::time_point last;
+    if (!gRingOut || gAudioOut <= 0) return;
+    JSCValue* idV = jsc_value_object_get_property(msg, "id");
+    JSCValue* rateV = jsc_value_object_get_property(msg, "rate");
+    JSCValue* dataV = jsc_value_object_get_property(msg, "data");
+    if (idV && rateV && dataV && jsc_value_is_string(idV) && jsc_value_is_number(rateV) && jsc_value_is_string(dataV)) {
+        gchar* idS = jsc_value_to_string(idV);
+        const std::string id = idS ? idS : "";
+        g_free(idS);
+        const double rate = jsc_value_to_double(rateV);
+        const auto now = std::chrono::steady_clock::now();
+        if ((source.empty() || source == id || now - last >= std::chrono::milliseconds(500)) && rate >= 1000.0) {
+            source = id;
+            last = now;
+            gchar* b64 = jsc_value_to_string(dataV);
+            gsize bytes = 0;
+            guchar* data = b64 ? g_base64_decode(b64, &bytes) : nullptr;
+            g_free(b64);
+            const size_t ch = static_cast<size_t>(gAudioOut);
+            const size_t frames = data ? bytes / (ch * sizeof(float)) : 0;
+            if (frames > 0 && frames <= GRAMSCI_WEBVIEW_AUDIO_FRAMES) {
+                const uint64_t w = gRingOut->written.load(std::memory_order_relaxed);
+                for (size_t i = 0; i < frames; ++i) {
+                    const size_t at = ((w + i) & (GRAMSCI_WEBVIEW_AUDIO_FRAMES - 1)) * ch;
+                    std::memcpy(&gRingOut->data[at], data + i * ch * sizeof(float), ch * sizeof(float));
+                }
+                gRingOut->channels.store(static_cast<uint32_t>(ch), std::memory_order_relaxed);
+                gRingOut->rate.store(static_cast<uint32_t>(rate), std::memory_order_relaxed);
+                gRingOut->written.store(w + frames, std::memory_order_release);
+            }
+            g_free(data);
+        }
+    }
+    for (JSCValue* v : {idV, rateV, dataV})
+        if (v) g_object_unref(v);
+}
+
+// Hands the frames Pure Data wrote since the last call to the page.
+gboolean pumpAudioIn(gpointer) {
+    static uint64_t readPos = 0;
+    if (!gRingIn || gAudioIn <= 0 || !gWeb || !gPageReady) return G_SOURCE_CONTINUE;
+    const size_t ch = static_cast<size_t>(gAudioIn);
+    const uint64_t written = gRingIn->written.load(std::memory_order_acquire);
+    const uint32_t rate = gRingIn->rate.load(std::memory_order_relaxed);
+    if (!rate || gRingIn->channels.load(std::memory_order_relaxed) != ch) return G_SOURCE_CONTINUE;
+    if (written < readPos || written - readPos > GRAMSCI_WEBVIEW_AUDIO_FRAMES / 2) readPos = written;
+    const size_t frames = static_cast<size_t>(written - readPos);
+    if (!frames) return G_SOURCE_CONTINUE;
+    std::vector<float> block(frames * ch);
+    for (size_t i = 0; i < frames; ++i) {
+        const size_t at = ((readPos + i) & (GRAMSCI_WEBVIEW_AUDIO_FRAMES - 1)) * ch;
+        std::memcpy(&block[i * ch], &gRingIn->data[at], ch * sizeof(float));
+    }
+    readPos = written;
+    gchar* b64 = g_base64_encode(reinterpret_cast<const guchar*>(block.data()), block.size() * sizeof(float));
+    const std::string js = std::string("window.__grAudioIn && window.__grAudioIn('") + b64 + "', " +
+                           std::to_string(rate) + ")";
+    g_free(b64);
+    runJS(js.c_str());
+    return G_SOURCE_CONTINUE;
 }
 
 void handleCommand(const std::string& line) {
@@ -221,7 +388,7 @@ void handleCommand(const std::string& line) {
         if (std::sscanf(line.c_str() + 5, "%d %d", &w, &h) == 2) {
             gViewW = clampDim(w, static_cast<int>(GRAMSCI_WEBVIEW_MAX_W));
             gViewH = clampDim(h, static_cast<int>(GRAMSCI_WEBVIEW_MAX_H));
-            gtk_widget_set_size_request(GTK_WIDGET(gWeb), gViewW, gViewH);
+            if (!gPopoutActive) gtk_widget_set_size_request(GTK_WIDGET(gWeb), gViewW, gViewH);
             gtk_window_resize(GTK_WINDOW(gWindow), gViewW, gViewH);
         }
     } else if (starts("FPS ")) {
@@ -244,6 +411,15 @@ void handleCommand(const std::string& line) {
                           type, static_cast<int>(x), static_cast<int>(y), buttons);
             runJS(js);
         }
+    } else if (starts("POPOUT ")) {
+        if (std::atoi(line.c_str() + 7)) openPopout();
+        else closePopout();
+    } else if (starts("SYNC_POPOUT ")) {
+        gSyncPopout = std::atoi(line.c_str() + 12) != 0;
+    } else if (starts("FULLSCREEN ")) {
+        const bool want = std::atoi(line.c_str() + 11) != 0;
+        if (want && !gPopoutActive) openPopout();
+        setExtFullscreen(want);
     } else if (line == "QUIT") {
         gtk_main_quit();
     }
@@ -273,6 +449,14 @@ gboolean onStdin(gint fd, GIOCondition, gpointer) {
 // ----------------------------------------------------------------------------- WebKit signals
 void onScriptMessage(WebKitUserContentManager*, WebKitJavascriptResult* result, gpointer) {
     JSCValue* value = webkit_javascript_result_get_js_value(result);
+    if (value && jsc_value_is_object(value) && !jsc_value_is_string(value)) {   // {type: 'audio', ...} (gr_audio_tap.h)
+        JSCValue* type = jsc_value_object_get_property(value, "type");
+        gchar* t = type && jsc_value_is_string(type) ? jsc_value_to_string(type) : nullptr;
+        if (t && std::strcmp(t, "audio") == 0) writeAudio(value);
+        g_free(t);
+        if (type) g_object_unref(type);
+        return;
+    }
     if (!value || !jsc_value_is_string(value)) return;
     gchar* s = jsc_value_to_string(value);
     const std::string line = oneLine(s ? s : "");
@@ -281,7 +465,9 @@ void onScriptMessage(WebKitUserContentManager*, WebKitJavascriptResult* result, 
 }
 
 void onLoadChanged(WebKitWebView* web, WebKitLoadEvent event, gpointer) {
+    if (event == WEBKIT_LOAD_STARTED) gPageReady = false;
     if (event != WEBKIT_LOAD_FINISHED) return;
+    gPageReady = true;
     const gchar* uri = webkit_web_view_get_uri(web);
     writeOut("URL " + oneLine(uri ? uri : ""));
     // webkit_web_view_get_title may still be empty here: asks the document
@@ -312,7 +498,10 @@ gboolean onScriptDialog(WebKitWebView*, WebKitScriptDialog*, gpointer) { return 
 
 void createView() {
     WebKitUserContentManager* ucm = webkit_user_content_manager_new();
-    const std::string js = std::string(kBridgeJS) + GR_PARAMS_JS;
+    std::string js = std::string(kBridgeJS) + GR_PARAMS_JS;
+    if (gAudioIn > 0 || gAudioOut > 0)   // before the page's own scripts, so that it hooks AudioNode.connect first
+        js += "window.__grAudio = {in: " + std::to_string(gAudioIn) + ", out: " + std::to_string(gAudioOut) + "};\n" +
+              GR_AUDIO_TAP_JS;
     WebKitUserScript* script = webkit_user_script_new(js.c_str(), WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES,
                                                       WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
     webkit_user_content_manager_add_script(ucm, script);
@@ -360,6 +549,10 @@ int main(int argc, char** argv) {
     gViewW = clampDim(std::atoi(argv[1]), static_cast<int>(GRAMSCI_WEBVIEW_MAX_W));
     gViewH = clampDim(std::atoi(argv[2]), static_cast<int>(GRAMSCI_WEBVIEW_MAX_H));
     const double fps = std::max(2.0, std::atof(argv[4]));
+    if (argc > 6) {
+        gAudioIn = std::clamp(std::atoi(argv[5]), 0, static_cast<int>(GRAMSCI_WEBVIEW_AUDIO_CHANNELS));
+        gAudioOut = std::clamp(std::atoi(argv[6]), 0, static_cast<int>(GRAMSCI_WEBVIEW_AUDIO_CHANNELS));
+    }
 
     const int fd = open(argv[3], O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     if (fd < 0) { std::perror("open shm"); return 1; }
@@ -368,6 +561,8 @@ int main(int argc, char** argv) {
     close(fd);
     if (base == MAP_FAILED) { std::perror("mmap"); return 1; }
     gShm = static_cast<WebViewShmHeader*>(base);
+    gRingOut = webviewShmAudio(base, 0);
+    gRingIn = webviewShmAudio(base, 1);
     if (gShm->magic != GRAMSCI_WEBVIEW_SHM_MAGIC) {
         gShm->width = gShm->height = gShm->stride = gShm->active_slot = 0;
         gShm->frame_hash = 0;
@@ -399,6 +594,7 @@ int main(int argc, char** argv) {
         return G_SOURCE_CONTINUE;
     }, nullptr);
     startTimer(fps);
+    if (gAudioIn > 0) g_timeout_add(20, pumpAudioIn, nullptr);
 
     gtk_main();
 

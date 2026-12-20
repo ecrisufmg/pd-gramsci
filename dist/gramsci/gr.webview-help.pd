@@ -1703,7 +1703,7 @@
 #X obj 650 250 gr.webview examples/webview/audio_in.html @in 1 @width 420 @height 240;
 #X obj 650 530 print JS;
 #X obj 28 656 gr.panel @width 1184 @height 22 @theme light @fill surface @left solid 4 brand @label limits @labelsize 12 @padding 8;
-#X text 30 684 Up to 32 channels per direction. @in and @out are read when the object is created. macOS and Windows only for now. Captured: WebAudio and <audio> or <video> files the page may read. Streamed media without DRM (YouTube and similar) is captured on Windows once it plays: pages often start paused: send [js document.querySelector('video').play()( or click the page. Protected content (DRM or rented films or Premium) and media from another origin without CORS arrive as silence: use [gr.movie~] with a local file. Check the terms of the site before capturing its media., f 164;
+#X text 30 684 Up to 32 channels per direction. @in and @out are read when the object is created. Captured: WebAudio and <audio> or <video> files the page may read. Streamed media without DRM (YouTube and similar) is captured on Windows once it plays: pages often start paused: send [js document.querySelector('video').play()( or click the page. Protected content (DRM or rented films or Premium) and media from another origin without CORS arrive as silence: use [gr.movie~] with a local file. Check the terms of the site before capturing its media., f 164;
 #X connect 4 0 5 0;
 #X connect 4 1 6 0;
 #X connect 9 0 12 0;

@@ -2,7 +2,7 @@
 // window.__grAudio = {in: N, out: M}. With out > 0, whatever the page connects to the speakers is posted to
 // the host instead. With in > 0, the host calls window.__grAudioIn() with the signal from Pure Data, which
 // the page gets as a WebAudio node from pd.audio.input(context).
-// macOS (WKWebView) posts objects through window.webkit.messageHandlers.pd; Windows (WebView2) posts the string
+// macOS (WKWebView) and Linux (WebKitGTK) post objects through window.webkit.messageHandlers.pd; Windows (WebView2) posts the string
 // "AUDIO <id> <rate> <base64>" through window.chrome.webview.
 #pragma once
 
