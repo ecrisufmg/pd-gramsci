@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="dist/gramsci/logo_ecris-readme.png" alt="ECrIS - espaço de criação e investigação sonora" height="110">
+  <a href="https://ecris.cc"><img src="dist/gramsci/logo_ecris-readme.png" alt="ECrIS - espaço de criação e investigação sonora" height="110"></a>
   &nbsp;&nbsp;&nbsp;&nbsp;
   <img src="dist/gramsci/gramsci-readme.png" alt="gr.amsci" height="110">
 </p>
