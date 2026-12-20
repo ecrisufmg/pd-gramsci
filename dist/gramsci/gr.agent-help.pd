@@ -584,8 +584,8 @@
 #X obj -1 -1 gr.panel @width 1282 @height 36 @theme light @fill surface @label gr.agent / window @wordmark 1 @labelsize 15 @padding 151;
 #X obj 30 6 gr.text @text ← overview @fontsize 11 @width 98 @height 22 @align center @send \$0-tabset @sendval 0 @theme light;
 #X obj 28 64 gr.panel @width 764 @height 22 @theme light @fill surface @left solid 4 brand @label mode @labelsize 12 @padding 8;
-#X text 30 94 native (default): a window of its own \, on macOS and Windows. Nothing else to install (on Windows it uses the Edge WebView2 Runtime \, part of Windows 11 and of most Windows 10). It stays above the other windows \; the pin button releases it. It takes the colors of the object theme., f 107;
-#X text 30 150 python: the same window in the web browser \, served on this computer only (127.0.0.1 \, with a key). Needs Python 3.9 or newer \; use @python <path> if it is not found. Use it on Linux \, where the native window is not available yet., f 107;
+#X text 30 94 native (default): a window of its own \, on macOS \, Windows and Linux. Nothing else to install (on Windows it uses the Edge WebView2 Runtime \, part of Windows 11 and of most Windows 10 \; on Linux it uses WebKitGTK). It stays above the other windows \; the pin button releases it. It takes the colors of the object theme., f 107;
+#X text 30 150 python: the same window in the web browser \, served on this computer only (127.0.0.1 \, with a key). Needs Python 3.9 or newer \; use @python <path> if it is not found. Use it where the native window is not available (Linux without WebKitGTK)., f 107;
 #X text 30 206 The Pure Data console shows the problems of the helper., f 107;
 #X obj 28 238 gr.panel @width 764 @height 22 @theme light @fill surface @left solid 4 brand @label images @labelsize 12 @padding 8;
 #X text 30 268 Paste an image in the window (Cmd+V \; Ctrl+V on Windows and Linux) or drop image files on it: PNG \, JPEG \, GIF or WebP \, up to 4. A miniature appears above the field \, with a button to remove it., f 107;

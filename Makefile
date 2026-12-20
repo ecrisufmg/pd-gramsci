@@ -144,6 +144,11 @@ ifeq ($(PLATFORM),darwin)
     CLEAN_EXTRA += $(DIST)/gr_agent_host
 else ifeq ($(PLATFORM),linux)
     AGENT_LD := -ldl
+    # native window of gr.agent (WebKitGTK, src/agent/agent_host_gtk.cpp); without WebKitGTK: @mode python
+    ifneq ($(WEBVIEW_HOST),)
+        AGENT_TARGETS += $(DIST)/gr_agent_host.l_$(ARCH)
+        CLEAN_EXTRA += $(DIST)/gr_agent_host.l_$(ARCH)
+    endif
 else
     CLEAN_EXTRA += $(DIST)/gr_agent_host.exe
     AGENT_KEY_OBJ = $(OBJDIR)/gr_keymon_win.o
@@ -641,6 +646,10 @@ $(DIST)/gr_agent_host: $(SRC)/agent/agent_host_mac.mm $(AGENT_HEADERS)
 	$(CXX) -std=c++17 -O2 -fobjc-arc -Wall -Wextra $(HOST_ARCHFLAGS) $< -o $@ -framework Cocoa -framework WebKit $(MAC_HOST_STRIP_FLAGS)
 
 ifeq ($(PLATFORM),linux)
+# agent (Linux): WebKitGTK window
+$(DIST)/gr_agent_host.l_$(ARCH): $(SRC)/agent/agent_host_gtk.cpp $(AGENT_HEADERS)
+	$(CXX) -std=c++17 -O2 -Wall -Wextra $(LINUX_HOST_STRIP_FLAGS) -I$(SRC)/third_party $(shell $(PKG_CONFIG) --cflags $(WEBKITGTK)) $< -o $@ $(shell $(PKG_CONFIG) --libs $(WEBKITGTK)) -lpthread
+
 # webview (Linux): WebKitGTK helper process
 $(DIST)/webview_host.l_$(ARCH): $(SRC)/webview/webview_host_gtk.cpp $(SRC)/webview/webview_shm.h $(SRC)/webview/gr_params.h
 	$(CXX) -std=c++17 -O2 -Wall -Wextra $(LINUX_HOST_STRIP_FLAGS) -I$(SRC)/webview $(shell $(PKG_CONFIG) --cflags $(WEBKITGTK)) $< -o $@ $(shell $(PKG_CONFIG) --libs $(WEBKITGTK))

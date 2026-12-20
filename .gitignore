@@ -11,6 +11,7 @@ dist/gramsci/webview_host
 dist/gramsci/webview_host.l_*
 dist/gramsci/gr_agent_host
 dist/gramsci/gr_agent_host.exe
+dist/gramsci/gr_agent_host.l_*
 dist/gramsci/gr_server_host
 dist/gramsci/gr_server_host.exe
 dist/gramsci/gr_server_host.l_amd64

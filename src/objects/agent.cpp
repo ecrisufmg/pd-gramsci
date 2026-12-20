@@ -12,7 +12,7 @@
  *      @nativeeditor 1          PlugData's own text field, in builds that offer it to externals
  * The full conversation also happens in a separate window run by a helper process, which talks to the
  * AI and writes the files (src/agent/):
- *      @mode native   gr_agent_host (.exe), native window (default; macOS and Windows)
+ *      @mode native   gr_agent_host (.exe, .l_amd64), native window (default; macOS, Windows and Linux with WebKitGTK)
  *      @mode python   gr_agent/gr_agent_host.py, window in the web browser (needs Python 3.9 or newer)
  * This external only starts the helper and changes the patch: it creates, replaces, inspects,
  * opens and removes the subpatches and abstractions the helper asks for.
