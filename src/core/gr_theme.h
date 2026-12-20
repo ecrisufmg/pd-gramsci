@@ -18,6 +18,8 @@
  * `fps <n>|none` (redraw rate) and `textsize <points>` (added to small interface text; 1 is the default).
  * `balloon <kind> <#RRGGBB|reset>` changes the color of a kind of [gr.text] balloon (the same in every theme).
  * [gr.config] (alias [gr.amsci]) edits them and can write them to the settings file, read once per process (settingsPath()).
+ * An object with @theme in its box keeps that theme when the global theme changes (`theme <name>` to the receiver):
+ * only a message to the object or its properties field changes it. `scheme` still applies to every object.
  * Without any of these, objects use the theme kDefaultTheme (except those that draw straight on the canvas, such
  * as [gr.text] and [gr.svg]); `@dark` or `@light` in the box asks for the object's own palette instead.
  * User themes may also come from a file `name.grtheme` (next to the patch, in themes/ or in Pd's search
@@ -37,7 +39,7 @@ namespace gramsci {
 namespace theme {
 
 constexpr const char* kBroadcast = "gramsci-theme";
-constexpr const char* kDefaultTheme = "dark";      // what objects without a theme use
+constexpr const char* kDefaultTheme = "default";   // what objects without a theme use
 
 struct Theme {
     std::string name;
@@ -195,6 +197,9 @@ inline Theme withLedOn(Theme t, const char* hex) {
 inline const std::vector<Theme>& builtins() {
     static const std::vector<Theme> list = {
         //   name          bg     surface    well       accent     border     text       play       pause      rec
+        // default: the nord palette with a green lit LED; what objects without a theme use
+        withLedOn(make("default", true, "#2E3440", "#3B4252", "#88C0D0", "#4C566A", "#E5E9F0", "#A3BE8C", "#EBCB8B", "#BF616A"),
+                  "#89F47E"),
         withGap(make("dark", true, "#2D2F32", "#404347", "#D93636", "#5E6267", "#EFEFEF", "#3CC378", "#E1AF2D", "#E63C46"),
                 "#FFFFFF"),
         make("light",      false, "#F2F2F2", "#D9D9D9", "#D93636", "#A6A6A6", "#222222", "#28A55A", "#D79B1E", "#D2323C"),
@@ -366,7 +371,7 @@ inline void setGlobal(const std::string& name) {
 // The theme that stands for `name` in a light or dark scheme: itself if it already is that, else its pair, else the
 // default pair of the library, dark and light (also for objects without a theme: empty name).
 inline std::string variant(const std::string& name, bool dark, t_canvas* cnv) {
-    static const char* const pairs[][2] = {{"dark", "light"}, {"amber", "amber-light"}, {"solar-dark", "solar-light"},
+    static const char* const pairs[][2] = {{"dark", "light"}, {"default", "light"}, {"amber", "amber-light"}, {"solar-dark", "solar-light"},
                                            {"nord", "nord-light"}};
     Theme t;
     if (!name.empty() && find(name, t, cnv) && t.dark() == dark) return name;

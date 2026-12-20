@@ -2727,6 +2727,7 @@ public:
         theme::loadSettings();
         readSettings();
         std::string name = parser.getText(selector, "");
+        theme_pinned_ = !name.empty();   // a theme written in the box is the author's choice: the global theme leaves it alone
         if (name.empty()) name = theme::global();
         std::string wanted = parser.getString("scheme", "");
         if (wanted != "light" && wanted != "dark") wanted = theme::scheme();
@@ -5202,6 +5203,13 @@ public:
             theme::setScheme("");
             return;
         }
+        if (theme_pinned_) {   // @theme in the box: only a message to this object (or its properties) changes it
+            if (theme::find(name, pinned_probe_, hdr.canvas)) {
+                theme::setGlobal(name);
+                theme::setScheme("");
+            }
+            return;
+        }
         if (setThemeByName(name)) {
             theme::setGlobal(name);
             theme::setScheme("");
@@ -5626,6 +5634,8 @@ private:
     const char* theme_selector_ = nullptr;   // null until useTheme()
     bool exact_text_sizes_ = false;
     std::string theme_name_;
+    bool theme_pinned_ = false;   // @theme was given in the box
+    theme::Theme pinned_probe_;
     std::string theme_base_;      // the theme asked for; theme_name_ may be its light or dark version
     bool dark_look_ = false;
     bool manual_colors_ = false;  // a color was set by hand: a later theme change leaves the colors alone

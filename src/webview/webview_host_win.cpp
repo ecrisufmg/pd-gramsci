@@ -3,10 +3,12 @@
  * @brief Helper process of [gr.webview] on Windows: WebView2 (Edge) with frame capture
  *
  * Same protocol as webview_host.mm (macOS): commands as lines on stdin (URL, FILE, HTML, JS, BACK, FORWARD,
- * RELOAD, SIZE, FPS, OUT, MOUSE, QUIT), replies on stdout (URL, TITLE, OUTLET) and BGRA frames in shared
- * memory (webview_shm.h). Capture through CapturePreview (PNG) decoded with WIC.
+ * RELOAD, SIZE, FPS, OUT, MOUSE, POPOUT, SYNC_POPOUT, FULLSCREEN, QUIT), replies on stdout (URL, TITLE, OUTLET) and
+ * BGRA frames in shared memory (webview_shm.h). Capture through CapturePreview (PNG) decoded with WIC.
+ * The audio of @in/@out goes through the rings in shared memory (gr_audio_tap.h). POPOUT moves the view into a
+ * normal top-level window (F11 or the system menu toggle fullscreen, Esc leaves it, Ctrl+W closes it).
  *
- * Usage: webview_host <width> <height> <memory_name> <fps>
+ * Usage: webview_host <width> <height> <memory_name> <fps> [<audio in> <audio out>]
  * WebView2Loader.dll sits next to this executable. Requires the WebView2 runtime (Windows 11 already has it).
  */
 #include <windows.h>
@@ -52,6 +54,13 @@ bool gHaveFrame = false;
 std::chrono::steady_clock::time_point gLastPublish;
 
 HWND gWnd = nullptr;
+HWND gExtWnd = nullptr;                    // external window (POPOUT), created on first use
+bool gPopout = false;                      // the view lives in gExtWnd
+bool gSyncPopout = false;                  // while popped out, keep publishing frames to the patch
+bool gFullscreen = false;
+std::wstring gHtmlFile;                    // the page of the last HTML command (a temporary file)
+LONG_PTR gSavedStyle = 0;
+WINDOWPLACEMENT gSavedPlace{};
 int gViewW = 320, gViewH = 180;
 double gFps = 24.0;
 bool gReady = false;
@@ -204,6 +213,7 @@ void publishFrame(IStream* png) {
 
 void captureFrame() {
     if (gSnapshotInFlight || !gWeb || !gShm || !gReady) return;
+    if (gPopout && !gSyncPopout) return;          // the patch keeps the last frame
     const uint32_t curSeq = gShm->seq.load(std::memory_order_relaxed);
     const uint32_t ackSeq = gShm->ack_seq.load(std::memory_order_acquire);
     if (curSeq != ackSeq) {                       // the external has not consumed the last frame yet
@@ -233,10 +243,128 @@ void startTimer() {
 
 void applyBounds() {
     if (gWnd) SetWindowPos(gWnd, nullptr, 0, 0, gViewW, gViewH, SWP_NOZORDER | SWP_NOACTIVATE);
-    if (gController) {
+    if (gController && !gPopout) {
         RECT r{0, 0, gViewW, gViewH};
         gController->put_Bounds(r);
     }
+}
+
+
+// ----------------------------------------------------------------------------- external window (POPOUT)
+constexpr UINT WM_GR_EXT = WM_APP + 2;             // wParam: 1 toggle fullscreen, 2 leave fullscreen, 3 close
+constexpr UINT kMenuFullscreen = 0x0F10;           // system menu item (multiple of 16)
+
+void setRasterScale(double scale) {
+    if (!gController) return;
+    IUnknown* unk = nullptr;
+    static const IID kController3 = {0xf9614724, 0x5d2b, 0x41dc, {0xae, 0xf7, 0x73, 0xd6, 0x2b, 0x51, 0x54, 0x3b}};
+    if (SUCCEEDED(gController->QueryInterface(kController3, reinterpret_cast<void**>(&unk))) && unk) {
+        static_cast<ICoreWebView2Controller3*>(unk)->put_RasterizationScale(scale);
+        unk->Release();
+    }
+}
+
+void fitToExtWindow() {
+    if (!gController || !gExtWnd || !gPopout) return;
+    RECT r;
+    GetClientRect(gExtWnd, &r);
+    gController->put_Bounds(r);
+}
+
+void setFullscreen(bool on) {
+    if (!gExtWnd || on == gFullscreen) return;
+    if (on) {
+        gSavedStyle = GetWindowLongPtrW(gExtWnd, GWL_STYLE);
+        gSavedPlace.length = sizeof gSavedPlace;
+        GetWindowPlacement(gExtWnd, &gSavedPlace);
+        MONITORINFO mi{};
+        mi.cbSize = sizeof mi;
+        GetMonitorInfoW(MonitorFromWindow(gExtWnd, MONITOR_DEFAULTTONEAREST), &mi);
+        SetWindowLongPtrW(gExtWnd, GWL_STYLE, gSavedStyle & ~static_cast<LONG_PTR>(WS_OVERLAPPEDWINDOW));
+        SetWindowPos(gExtWnd, HWND_TOPMOST, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left,
+                     mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    } else {
+        SetWindowLongPtrW(gExtWnd, GWL_STYLE, gSavedStyle);
+        SetWindowPlacement(gExtWnd, &gSavedPlace);
+        SetWindowPos(gExtWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    }
+    gFullscreen = on;
+    if (on) SetForegroundWindow(gExtWnd);
+    fitToExtWindow();
+}
+
+void closePopout() {
+    if (!gPopout) return;
+    setFullscreen(false);
+    if (gExtWnd) ShowWindow(gExtWnd, SW_HIDE);
+    gPopout = false;
+    if (gController) {
+        gController->put_ParentWindow(gWnd);
+        setRasterScale(1.0);
+    }
+    applyBounds();
+}
+
+LRESULT CALLBACK extWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_SIZE:
+        fitToExtWindow();
+        return 0;
+    case WM_SETFOCUS:
+        if (gController) gController->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+        return 0;
+    case WM_SYSCOMMAND:
+        if ((w & 0xFFF0) == kMenuFullscreen) { setFullscreen(!gFullscreen); return 0; }
+        break;
+    case WM_GR_EXT:
+        if (w == 1) setFullscreen(!gFullscreen);
+        else if (w == 2) setFullscreen(false);
+        else if (w == 3) closePopout();
+        return 0;
+    case WM_CLOSE:                       // closing only hides it: the view goes back to the patch
+        closePopout();
+        return 0;
+    default:
+        break;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+
+void ensureExtWindow() {
+    if (gExtWnd) return;
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = extWndProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"GramsciWebViewExt";
+    wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
+    RegisterClassW(&wc);
+    gExtWnd = CreateWindowExW(0, wc.lpszClassName, L"gr.webview", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 960, 640,
+                              nullptr, nullptr, wc.hInstance, nullptr);
+    if (!gExtWnd) return;
+    if (HMENU sys = GetSystemMenu(gExtWnd, FALSE)) {
+        AppendMenuW(sys, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(sys, MF_STRING, kMenuFullscreen, L"Fullscreen\tF11");
+    }
+}
+
+void openPopout() {
+    if (!gController) return;
+    ensureExtWindow();
+    if (!gExtWnd) return;
+    if (!gPopout) {
+        gPopout = true;
+        gController->put_ParentWindow(gExtWnd);
+        const UINT dpi = GetDpiForWindow(gExtWnd);
+        setRasterScale(dpi ? dpi / 96.0 : 1.0);
+        fitToExtWindow();
+    }
+    ShowWindow(gExtWnd, SW_SHOW);
+    // a helper process may not take the foreground directly: the topmost toggle brings the window up
+    SetWindowPos(gExtWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    SetWindowPos(gExtWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    SetForegroundWindow(gExtWnd);
+    gController->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
 }
 
 // ----------------------------------------------------------------------------- comandos
@@ -261,7 +389,17 @@ void handleCommand(const std::string& line) {
     } else if (starts("FILE ")) {
         gWeb->Navigate(widen(fileUrl(line.substr(5))).c_str());
     } else if (starts("HTML ")) {
-        gWeb->NavigateToString(widen(line.substr(5)).c_str());
+        // through a file: a page loaded as a string has no secure context, and AudioWorklet needs one
+        wchar_t tmp[MAX_PATH] = L"";
+        const DWORD n = GetTempPathW(MAX_PATH, tmp);
+        std::wstring path = std::wstring(tmp, n) + L"gramsci-webview-" + std::to_wstring(GetCurrentProcessId()) + L".html";
+        const std::string html = line.substr(5);
+        HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
+        DWORD wrote = 0;
+        const bool ok = f != INVALID_HANDLE_VALUE && WriteFile(f, html.data(), static_cast<DWORD>(html.size()), &wrote, nullptr) && wrote == html.size();
+        if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+        if (ok) { gHtmlFile = path; gWeb->Navigate(widen(fileUrl(narrow(path.c_str()))).c_str()); }
+        else gWeb->NavigateToString(widen(html).c_str());
     } else if (line == "BACK") {
         BOOL can = FALSE; gWeb->get_CanGoBack(&can); if (can) gWeb->GoBack();
     } else if (line == "FORWARD") {
@@ -295,6 +433,15 @@ void handleCommand(const std::string& line) {
             std::snprintf(js, sizeof js, "if(window.pd && window.pd._synthMouse) window.pd._synthMouse('%s', %f, %f, %d);", type, x, y, buttons);
             gWeb->ExecuteScript(widen(js).c_str(), nullptr);
         }
+    } else if (starts("POPOUT ")) {
+        if (std::atoi(line.c_str() + 7)) openPopout();
+        else closePopout();
+    } else if (starts("SYNC_POPOUT ")) {
+        gSyncPopout = std::atoi(line.c_str() + 12) != 0;
+    } else if (starts("FULLSCREEN ")) {
+        const bool want = std::atoi(line.c_str() + 11) != 0;
+        if (want && !gPopout) openPopout();
+        if (gPopout) setFullscreen(want);
     } else if (line == "QUIT") {
         PostQuitMessage(0);
     }
@@ -448,6 +595,28 @@ void onControllerReady(ICoreWebView2Controller* ctrl) {
         });
     gWeb->add_NavigationCompleted(nav, &tok);
     nav->Release();
+
+    // keys of the external window: F11 fullscreen, Esc leaves it, Ctrl+W closes (the page gets everything else)
+    auto* keys = new Handler<ICoreWebView2AcceleratorKeyPressedEventHandler, ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs*>(
+        L"{b29c7e28-fa79-41a8-8e44-65811c76dcb2}", [](ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs* a) -> HRESULT {
+            if (!gPopout || !gExtWnd) return S_OK;
+            COREWEBVIEW2_KEY_EVENT_KIND kind{};
+            UINT vk = 0;
+            a->get_KeyEventKind(&kind);
+            a->get_VirtualKey(&vk);
+            if (kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN) return S_OK;
+            WPARAM op = 0;
+            if (vk == VK_F11) op = 1;
+            else if (vk == VK_ESCAPE && gFullscreen) op = 2;
+            else if ((vk == 'W') && (GetKeyState(VK_CONTROL) & 0x8000)) op = 3;
+            if (op) {
+                a->put_Handled(TRUE);
+                PostMessageW(gExtWnd, WM_GR_EXT, op, 0);
+            }
+            return S_OK;
+        });
+    gController->add_AcceleratorKeyPressed(keys, &tok);
+    keys->Release();
 
     auto* msg = new Handler<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs*>(
         L"{57213f19-00e6-49fa-8e07-898ea01ecbd2}", [](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
@@ -640,5 +809,6 @@ int main(int argc, char** argv) {
     }
     KillTimer(gWnd, kTimerId);
     if (gController) gController->Close();
+    if (!gHtmlFile.empty()) DeleteFileW(gHtmlFile.c_str());
     return 0;
 }

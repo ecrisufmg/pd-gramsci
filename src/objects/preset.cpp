@@ -471,7 +471,7 @@ public:
     static bool isDiscreteClass(const std::string& cls) {
         return cls == "gr.toggle" || cls == "gr.tgl" || cls == "gr.radio" || cls == "gr.tab" ||
                cls == "gr.ddmenu" || cls == "gr.button" || cls == "gr.checkbox" ||
-               cls == "gr.piano" || cls == "gr.seq";
+               cls == "gr.piano" || cls == "gr.mtx.step";
     }
 
     Preset captureState(int first) {

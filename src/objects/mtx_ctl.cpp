@@ -27,38 +27,7 @@
 #include <cmath>
 #include <random>
 
-// Colors that override the general one for a column, a row or a single cell (in that order of strength)
-struct ColorOverrides {
-    std::vector<std::optional<gramsci::Color>> cell, row, col;
-    int rows = 0, cols = 0;
-
-    // keeps the overrides that still fit the new size
-    void resize(int r, int c) {
-        std::vector<std::optional<gramsci::Color>> next(static_cast<size_t>(r) * static_cast<size_t>(c));
-        for (int i = 0; i < std::min(r, rows); ++i)
-            for (int j = 0; j < std::min(c, cols); ++j)
-                next[static_cast<size_t>(i * c + j)] = cell[static_cast<size_t>(i * cols + j)];
-        cell.swap(next);
-        row.resize(static_cast<size_t>(r));
-        col.resize(static_cast<size_t>(c));
-        rows = r;
-        cols = c;
-    }
-
-    void clear() {
-        std::fill(cell.begin(), cell.end(), std::nullopt);
-        std::fill(row.begin(), row.end(), std::nullopt);
-        std::fill(col.begin(), col.end(), std::nullopt);
-    }
-
-    gramsci::Color get(int r, int c, const gramsci::Color& general) const {
-        const auto& one = cell[static_cast<size_t>(r * cols + c)];
-        if (one) return *one;
-        if (row[static_cast<size_t>(r)]) return *row[static_cast<size_t>(r)];
-        if (col[static_cast<size_t>(c)]) return *col[static_cast<size_t>(c)];
-        return general;
-    }
-};
+#include "gr_cellcolors.h"
 
 class PxMtxCtl : public gramsci::Object<PxMtxCtl> {
 public:
@@ -97,17 +66,8 @@ public:
         c_border = t.border;
     }
 
-    // Three numbers above 1 are r g b in 0..255 (as in mtxgui); otherwise h s b or #RRGGBB
     static gramsci::Color readColor(int argc, const t_atom* argv, const gramsci::Color& fallback) {
-        if (argc >= 3 && argv[0].a_type == A_FLOAT) {
-            const float a = atom_getfloat(const_cast<t_atom*>(&argv[0])), b = atom_getfloat(const_cast<t_atom*>(&argv[1])),
-                        c = atom_getfloat(const_cast<t_atom*>(&argv[2]));
-            if (a > 1.0f || b > 1.0f || c > 1.0f) {
-                auto u = [](float v) { return static_cast<uint8_t>(std::clamp(v, 0.0f, 255.0f)); };
-                return gramsci::Color(u(a), u(b), u(c));
-            }
-        }
-        return gramsci::Color::fromParam(argc, argv, fallback);
+        return readCellColor(argc, argv, fallback);
     }
 
     // New number of rows and columns, keeping the values and colors that still fit
@@ -125,7 +85,7 @@ public:
     }
 
     void setup(const gramsci::ArgParser& parser) {
-        // Positional syntax: [gr.mtx_ctl], [gr.mtx_ctl 4 2], [gr.mtx_ctl 2 3 20]
+        // Positional syntax: [gr.mtx.ctl], [gr.mtx.ctl 4 2], [gr.mtx.ctl 2 3 20]
         if (parser.positionalCount() >= 1 && !parser.positional()[0].is_symbol) {
             num_rows = std::max(1, static_cast<int>(parser.positional()[0].f));
         } else {
@@ -567,6 +527,6 @@ public:
     }
 };
 
-extern "C" void setup_gr0x2emtx_ctl(void) {
-    PxMtxCtl::registerClass("gr.mtx_ctl");
+extern "C" void setup_gr0x2emtx0x2ectl(void) {
+    PxMtxCtl::registerClass("gr.mtx.ctl");
 }

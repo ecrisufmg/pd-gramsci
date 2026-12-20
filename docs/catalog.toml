@@ -64,12 +64,12 @@ title = { en = "Editors & presets", pt-BR = "Editores e presets" }
 description = { en = "Grids, curves, interpolation and state.", pt-BR = "Grades, curvas, interpolação e estado." }
 
 [[category.object]]
-name = "gr.seq"
-en = "step sequencer grid with a playback cursor."
-pt-BR = "grade de sequenciador por passos com cursor de reprodução."
+name = "gr.mtx.step"
+en = "step sequencer grid with groups, colors and an optional clock with independent voices."
+pt-BR = "grade de sequenciador por passos com grupos, cores e relógio opcional com vozes independentes."
 
 [[category.object]]
-name = "gr.mtx_ctl"
+name = "gr.mtx.ctl"
 en = "matrix of cells to click, set and read."
 pt-BR = "matriz de células para clicar, definir e ler."
 

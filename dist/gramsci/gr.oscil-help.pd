@@ -52,7 +52,7 @@
 #X obj 28 706 gr.panel @width 1224 @height 22 @theme light @fill surface @left solid 4 brand @label related objects: @labelsize 12 @padding 8;
 #X obj 30 736 gr.text [gr.oscil~] @link gr.oscil~-help.pd @width 205 @height 22;
 #X obj 250 736 gr.text [gr.slider] @link gr.slider-help.pd @width 205 @height 22;
-#X obj 470 736 gr.text [gr.seq] @link gr.seq-help.pd @width 205 @height 22;
+#X obj 470 736 gr.text [gr.mtx.step] @link gr.mtx.step-help.pd @width 205 @height 22;
 #N canvas 80 80 360 204 tabs 0;
 #X text 20 14 the pages of the tabs and the credits, f 48;
 #N canvas 60 60 1280 464 oscil-rate 0;
@@ -307,7 +307,7 @@
 #X text 30 1172 gr.slider, f 29;
 #X text 250 1172 control-rate parameter, f 52;
 #X obj 30 1193 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
-#X text 30 1201 gr.seq, f 29;
+#X text 30 1201 gr.mtx.step, f 29;
 #X text 250 1201 sequenced control values, f 52;
 #X obj 30 1222 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X restore 24 100 pd oscil-reference;

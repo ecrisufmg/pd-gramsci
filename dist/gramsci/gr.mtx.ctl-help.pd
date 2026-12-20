@@ -1,9 +1,9 @@
 #N canvas 200 60 1280 752 12;
-#X obj -1 -1 gr.panel @width 1282 @height 62 @theme light @fill surface @label gr.mtx_ctl @wordmark 1 @labelsize 32 @sublabel matrix of cells to click and read \, following the message protocol of mtxgui (planifolia) @sublayout right @sublabelsize 14 @padding 27;
+#X obj -1 -1 gr.panel @width 1282 @height 62 @theme light @fill surface @label gr.mtx.ctl @wordmark 1 @labelsize 32 @sublabel matrix of cells to click and read \, following the message protocol of mtxgui (planifolia) @sublayout right @sublabelsize 14 @padding 27;
 #X obj 1202 20 gr.svg logo_ecris2.svg @width 64 @height 22 @url https://ecris.cc @theme light;
 #X obj 1070 16 gr.svg gramsci.svg @width 110 @height 30 @theme light @send \$0-about;
 #X obj 30 72 gr.tab overview size colors themes reference @width 620 @height 28 @send \$0-tab @receive \$0-tabset;
-#X obj 30 120 gr.text gramsci > mtx_ctl @tree 1 @width 340 @height 22;
+#X obj 30 120 gr.text gramsci > mtx > ctl @tree 1 @width 340 @height 22;
 #X obj 28 152 gr.panel @width 1224 @height 22 @theme light @fill surface @left solid 4 brand @label description @labelsize 12 @padding 8;
 #X text 30 182 matrix of cells to click and read \, following the message protocol of mtxgui (planifolia). Cells hold any number \; between 0 and 1 the color is blended., f 172;
 #X obj 28 230 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label cells @labelsize 12 @padding 8;
@@ -17,7 +17,7 @@
 #X msg 326 321 col 2;
 #X msg 30 347 matrix;
 #X msg 90 347 clear;
-#X obj 30 377 gr.mtx_ctl 4 5 18;
+#X obj 30 377 gr.mtx.ctl 4 5 18;
 #X obj 30 481 print TAGS;
 #X obj 145 481 print CHANGED;
 #X obj 270 481 print MTX;
@@ -31,7 +31,7 @@
 #X msg 458 352 mtxdump 1;
 #X msg 539 352 mtxdump 0;
 #X msg 620 352 bang;
-#X obj 458 382 gr.mtx_ctl 4 4 18;
+#X obj 458 382 gr.mtx.ctl 4 4 18;
 #X obj 458 486 print TAGS;
 #X obj 573 486 print CHANGED;
 #X obj 698 486 print MTX;
@@ -47,7 +47,7 @@
 #N canvas 80 80 360 232 tabs 0;
 #X text 20 14 the pages of the tabs and the credits, f 48;
 #N canvas 60 60 1280 590 mtxctl-size 0;
-#X obj -1 -1 gr.panel @width 1282 @height 36 @theme light @fill surface @label gr.mtx_ctl / size @wordmark 1 @labelsize 15 @padding 151;
+#X obj -1 -1 gr.panel @width 1282 @height 36 @theme light @fill surface @label gr.mtx.ctl / size @wordmark 1 @labelsize 15 @padding 151;
 #X obj 30 6 gr.text @text ← overview @fontsize 11 @width 98 @height 22 @align center @send \$0-tabset @sendval 0 @theme light;
 #X obj 28 40 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label grid and cell size @labelsize 12 @padding 8;
 #X text 30 70 Change rows \, columns \, cell size \, gap and corner radius at run time., f 53;
@@ -70,12 +70,12 @@
 #A gr-data add radius 8 : radius 8;
 #A gr-data add random : random;
 #A gr-data boxheight 268 0;
-#X obj 30 400 gr.mtx_ctl 4 4 16;
+#X obj 30 400 gr.mtx.ctl 4 4 16;
 #X text 30 510 Resizing the box with its handle changes the cell size. Values and colors that still fit are kept., f 53;
 #X connect 4 0 5 0;
 #X restore 24 44 pd mtxctl-size;
 #N canvas 60 60 1280 563 mtxctl-colors 0;
-#X obj -1 -1 gr.panel @width 1282 @height 36 @theme light @fill surface @label gr.mtx_ctl / colors @wordmark 1 @labelsize 15 @padding 151;
+#X obj -1 -1 gr.panel @width 1282 @height 36 @theme light @fill surface @label gr.mtx.ctl / colors @wordmark 1 @labelsize 15 @padding 151;
 #X obj 30 6 gr.text @text ← overview @fontsize 11 @width 98 @height 22 @align center @send \$0-tabset @sendval 0 @theme light;
 #X obj 28 40 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label lit cells @labelsize 12 @padding 8;
 #X text 30 70 Color all lit cells \, a column \, a row or a single cell., f 53;
@@ -97,7 +97,7 @@
 #A gr-data add reset colors : resetcolors;
 #A gr-data add clear : clear;
 #A gr-data boxheight 245 0;
-#X obj 30 377 gr.mtx_ctl 3 3 24;
+#X obj 30 377 gr.mtx.ctl 3 3 24;
 #X obj 456 40 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label empty cells and frame @labelsize 12 @padding 8;
 #X text 458 70 Set background colors for empty cells \, outline and frame., f 53;
 #X obj 458 116 gr.ctl;
@@ -120,7 +120,7 @@
 #A gr-data add bg none : bg none;
 #A gr-data add clear : clear;
 #A gr-data boxheight 291 0;
-#X obj 458 423 gr.mtx_ctl 3 3 24;
+#X obj 458 423 gr.mtx.ctl 3 3 24;
 #X obj 884 64 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label priority and formats @labelsize 12 @padding 8;
 #X text 886 94 A cell color wins over its row color \, which wins over its column color \, which wins over the general one., f 53;
 #X text 886 150 none instead of a color removes it \; resetcolors removes all custom cell/row/col colors., f 53;
@@ -129,7 +129,7 @@
 #X connect 8 0 9 0;
 #X restore 24 72 pd mtxctl-colors;
 #N canvas 60 60 1280 488 mtxctl-themes 0;
-#X obj -1 -1 gr.panel @width 1282 @height 36 @theme light @fill surface @label gr.mtx_ctl / themes @wordmark 1 @labelsize 15 @padding 151;
+#X obj -1 -1 gr.panel @width 1282 @height 36 @theme light @fill surface @label gr.mtx.ctl / themes @wordmark 1 @labelsize 15 @padding 151;
 #X obj 30 6 gr.text @text ← overview @fontsize 11 @width 98 @height 22 @align center @send \$0-tabset @sendval 0 @theme light;
 #X obj 28 40 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label this matrix only @labelsize 12 @padding 8;
 #X text 30 70 Ready-made color sets \; per-cell \, row and column overrides stay intact., f 53;
@@ -150,7 +150,7 @@
 #A gr-data add paper : theme paper;
 #A gr-data add random : random;
 #A gr-data boxheight 222 0;
-#X obj 30 354 gr.mtx_ctl 3 6 22 @theme blue;
+#X obj 30 354 gr.mtx.ctl 3 6 22 @theme blue;
 #X obj 456 40 gr.panel @width 390 @height 22 @theme light @fill surface @left solid 4 brand @label global receiver @labelsize 12 @padding 8;
 #X text 458 70 Sending to gramsci-theme updates every matrix at once across all patches., f 53;
 #X obj 458 116 gr.ctl;
@@ -166,13 +166,13 @@
 #A gr-data add dark : dark;
 #A gr-data boxheight 107 0;
 #X obj 458 237 s gramsci-theme;
-#X obj 458 275 gr.mtx_ctl 2 6 22;
+#X obj 458 275 gr.mtx.ctl 2 6 22;
 #X text 458 347 To apply a theme when a patch opens \, send it with [loadbang]., f 53;
 #X connect 4 0 5 0;
 #X connect 8 0 9 0;
 #X restore 24 100 pd mtxctl-themes;
 #N canvas 60 60 1280 1011 mtxctl-reference 0;
-#X obj -1 -1 gr.panel @width 1282 @height 36 @theme light @fill surface @label gr.mtx_ctl / reference @wordmark 1 @labelsize 15 @padding 151;
+#X obj -1 -1 gr.panel @width 1282 @height 36 @theme light @fill surface @label gr.mtx.ctl / reference @wordmark 1 @labelsize 15 @padding 151;
 #X obj 30 6 gr.text @text ← overview @fontsize 11 @width 98 @height 22 @align center @send \$0-tabset @sendval 0 @theme light;
 #X obj 28 48 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label inlets @labelsize 12 @padding 8;
 #X text 30 78 inlet, f 10;

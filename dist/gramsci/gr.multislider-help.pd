@@ -49,7 +49,7 @@
 #X obj 28 734 gr.panel @width 1224 @height 22 @theme light @fill surface @left solid 4 brand @label related tags: @labelsize 12 @padding 8;
 #X obj 30 764 gr.text gramsci index @tag phys @link gramsci-help.pd @width 140 @height 22;
 #X obj 28 798 gr.panel @width 1224 @height 22 @theme light @fill surface @left solid 4 brand @label related objects: @labelsize 12 @padding 8;
-#X obj 30 828 gr.text [gr.mtx_ctl] @link gr.mtx_ctl-help.pd @width 205 @height 22;
+#X obj 30 828 gr.text [gr.mtx.ctl] @link gr.mtx.ctl-help.pd @width 205 @height 22;
 #X obj 250 828 gr.text [gr.list] @link gr.list-help.pd @width 205 @height 22;
 #X obj 470 828 gr.text [gr.filter_ctl] @link gr.filter_ctl-help.pd @width 205 @height 22;
 #N canvas 80 80 360 260 tabs 0;
@@ -390,7 +390,7 @@
 #X text 30 1040 object, f 29;
 #X text 250 1040 relationship, f 52;
 #X obj 30 1061 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
-#X text 30 1069 gr.mtx_ctl, f 29;
+#X text 30 1069 gr.mtx.ctl, f 29;
 #X text 250 1069 a matrix of cells, f 52;
 #X obj 30 1090 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1098 gr.list, f 29;
