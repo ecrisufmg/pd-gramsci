@@ -1,10 +1,10 @@
-<p align="center">
-  <a href="https://ecris.cc"><img src="dist/gramsci/logo_ecris-readme.png" alt="ECrIS - espaço de criação e investigação sonora" height="110"></a>
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="dist/gramsci/gramsci-readme.png" alt="gr.amsci" height="110">
+  <p align="right">
+    <a href="https://ecris.cc"><img src="dist/gramsci/logo_ecris-readme.png" alt="ECrIS - espaço de criação e investigação sonora" height="110"></a>
 </p>
+<p align="center">
+  <img src="dist/gramsci/gramsci-readme.png" alt="gr.amsci" height="110">
+  </p>
 
-# pd-gramsci
 
 **GRAMSCI**: *General Resources and Apparatuses for Modeling, Sketching and Composing Interactions*.
 
