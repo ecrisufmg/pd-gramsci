@@ -4220,7 +4220,9 @@ public:
                        nullptr, xpix, ypix);
         } else {
             if (self->resizable_) {
-                canvas_setcursor(gl, rzone != 0 ? CURSOR_EDITMODE_RESIZE : CURSOR_RUNMODE_CLICKME);
+                // the window's canvas: inside a graph-on-parent subpatch `gl` is that subpatch, which may have no
+                // Tk window of its own (".x... configure -cursor" would fail)
+                canvas_setcursor(glist_getcanvas(gl), rzone != 0 ? CURSOR_EDITMODE_RESIZE : CURSOR_RUNMODE_CLICKME);
             }
             StateLock lk(self->state_mutex_);
             static_cast<Derived*>(self)->mouseMoved(lx - self->cap_l_, ly - self->cap_t_, mods);
