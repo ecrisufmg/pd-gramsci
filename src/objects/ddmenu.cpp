@@ -915,7 +915,7 @@ public:
 private:
 
     // ------------------------------------------------------------- rendering
-    bool isPlugData() const { return hdr.gfx.plugdata_draw_callback != nullptr; }
+    bool isPlugData() const { return hdr.drawCallback() != nullptr; }
 
     // Vanilla's built-in bitmap font is ASCII only: fold Latin-1 letters to their base letter
     static std::string foldLatin1(const std::string& s) {

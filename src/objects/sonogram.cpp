@@ -651,7 +651,7 @@ private:
             return info;
         }
         if (gramsci::plugdataGpuEnabled()) {
-            if (!hdr.gfx.plugdata_draw_callback) {
+            if (!hdr.drawCallback()) {
                 info.active = false;
                 return info;
             }
@@ -672,7 +672,7 @@ private:
             return info;
         }
         // PlugData block fallback
-        info.active = hdr.gfx.plugdata_draw_callback != nullptr;
+        info.active = hdr.drawCallback() != nullptr;
         info.want_pixels = false;
         info.want_bgra_decor = false;
         info.tex_w = width();

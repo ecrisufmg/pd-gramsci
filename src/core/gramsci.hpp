@@ -1636,24 +1636,64 @@ private:
 using PlugDataDrawCallback = void (*)(void* obj, int layer, t_symbol* sym, int argc, t_atom* argv);
 using PlugDataPropertiesCallback = void (*)(void* obj, t_symbol* sym, int argc, t_atom* argv);
 
-// Matches the exact binary layout of t_pdlua_gfx in PlugData (compiled with -DPLUGDATA)
+using PdluaMouseFn = void (*)(void* o, int x, int y);
+
+// The end of t_pdlua (pdlua.h) differs between PlugData versions; everything after t_pdlua_gfx.current_layer
+// lives in one of two layouts, chosen at run time (pdluaLayoutV2(), see detectPdluaLayout()):
+//   v1: PlugData up to 0.9.3 (which only uses the draw callback) and 0.9.4-test1
+//   v2: PlugData 0.9.4-test2 and later (pd-lua 387944d): repaint_clock, is_selected and pdlua_gfx_select come
+//       before the draw callback
+// Offsets are relative to the object (64-bit, t_object of 48 bytes; +8 on Windows).
+struct PdluaTailV1 {
+    PlugDataDrawCallback plugdata_draw_callback;             // +0x98
+    PdluaMouseFn pdlua_gfx_mouse_down;                       // +0xA0
+    PdluaMouseFn pdlua_gfx_mouse_up;                         // +0xA8
+    PdluaMouseFn pdlua_gfx_mouse_move;                       // +0xB0
+    PdluaMouseFn pdlua_gfx_mouse_drag;                       // +0xB8
+    PdluaMouseFn pdlua_gfx_mouse_enter;                      // +0xC0
+    PdluaMouseFn pdlua_gfx_mouse_exit;                       // +0xC8
+    void (*pdlua_gfx_repaint)(void* o, int firsttime);       // +0xD0
+    PlugDataPropertiesCallback plugdata_properties_callback; // +0xD8 (t_pdlua_properties)
+    t_class* pdlua_class;                                    // +0xE0
+    t_class* pdlua_class_gfx;                                // +0xE8
+    t_signal** sp;                                           // +0xF0
+};
+struct PdluaTailV2 {
+    void* repaint_clock;                                     // +0x98 (pdlua's own t_clock*)
+    int is_selected;                                         // +0xA0
+    void (*pdlua_gfx_select)(void* o, int state);            // +0xA8
+    PlugDataDrawCallback plugdata_draw_callback;             // +0xB0
+    PdluaMouseFn pdlua_gfx_mouse_down;                       // +0xB8
+    PdluaMouseFn pdlua_gfx_mouse_up;                         // +0xC0
+    PdluaMouseFn pdlua_gfx_mouse_move;                       // +0xC8
+    PdluaMouseFn pdlua_gfx_mouse_drag;                       // +0xD0
+    PdluaMouseFn pdlua_gfx_mouse_enter;                      // +0xD8
+    PdluaMouseFn pdlua_gfx_mouse_exit;                       // +0xE0
+    void (*pdlua_gfx_repaint)(void* o, int firsttime);       // +0xE8
+    PlugDataPropertiesCallback plugdata_properties_callback; // +0xF0 (t_pdlua_properties)
+    t_class* pdlua_class;                                    // +0xF8
+    t_class* pdlua_class_gfx;                                // +0x100
+    t_signal** sp;                                           // +0x108
+};
+
+// 0: not known yet (Pd Vanilla, or before the first object), 1: v1, 2: v2. Set once by detectPdluaLayout(),
+// on Pd's thread, before any object fills its function pointers.
+inline std::atomic<int>& pdluaLayoutState() {
+    static std::atomic<int> s{0};
+    return s;
+}
+inline bool pdluaLayoutV2() { return pdluaLayoutState().load(std::memory_order_relaxed) == 2; }
+
+// The part of t_pdlua_gfx (compiled with -DPLUGDATA) shared by all versions, then the rest of t_pdlua
 struct PlugDataGfxLayout {
     int width;                                     // +0x00 (Object +0x80)
     int height;                                    // +0x04 (Object +0x84)
     void* object;                                  // +0x08 (Object +0x88)
     int current_layer;                             // +0x10 (Object +0x90)
-    PlugDataDrawCallback plugdata_draw_callback;   // +0x18 (Object +0x98)
-    void (*pdlua_gfx_mouse_down)(void* o, int x, int y);   // +0x20
-    void (*pdlua_gfx_mouse_up)(void* o, int x, int y);     // +0x28
-    void (*pdlua_gfx_mouse_move)(void* o, int x, int y);   // +0x30
-    void (*pdlua_gfx_mouse_drag)(void* o, int x, int y);   // +0x38
-    void (*pdlua_gfx_mouse_enter)(void* x, int xpos, int ypos); // +0x40
-    void (*pdlua_gfx_mouse_exit)(void* x, int xpos, int ypos);  // +0x48
-    void (*pdlua_gfx_repaint)(void* o, int firsttime);     // +0x50
-};
-
-struct PlugDataPropertiesLayout {
-    PlugDataPropertiesCallback plugdata_properties_callback; // +0x00 (Object +0xD8)
+    union {                                        // v2 first: it is the larger, so hdr{} zeroes all of it
+        PdluaTailV2 v2;
+        PdluaTailV1 v1;
+    };                                             // +0x18 (Object +0x98)
 };
 
 // Matches the exact binary layout of struct pdlua in PlugData (pdlua.h)
@@ -1671,11 +1711,18 @@ struct PdLuaCompatibleHeader {
     t_int* sig_nchans;             // +0x68
     t_canvas* canvas;              // +0x70
     int has_gui;                   // +0x78
-    PlugDataGfxLayout gfx;         // +0x80 (size 0x58)
-    PlugDataPropertiesLayout properties; // +0xD8 (size 0x08)
-    t_class* pdlua_class;          // +0xE0
-    t_class* pdlua_class_gfx;      // +0xE8
-    t_signal** sp;                 // +0xF0
+    PlugDataGfxLayout gfx;         // +0x80, with the rest of t_pdlua (v1 or v2)
+
+    // Written by PlugData when it builds the object's view; null elsewhere
+    PlugDataDrawCallback& drawCallback() {
+        return pdluaLayoutV2() ? gfx.v2.plugdata_draw_callback : gfx.v1.plugdata_draw_callback;
+    }
+    PlugDataDrawCallback drawCallback() const {
+        return pdluaLayoutV2() ? gfx.v2.plugdata_draw_callback : gfx.v1.plugdata_draw_callback;
+    }
+    PlugDataPropertiesCallback propertiesCallback() const {
+        return pdluaLayoutV2() ? gfx.v2.plugdata_properties_callback : gfx.v1.plugdata_properties_callback;
+    }
 };
 
 #if INTPTR_MAX == INT64_MAX
@@ -1685,13 +1732,61 @@ constexpr size_t kPdluaShift = 8;
 #else
 constexpr size_t kPdluaShift = 0;
 #endif
+constexpr size_t kPdluaTail = 0x98;   // offset of the v1/v2 union in the object (without kPdluaShift)
 static_assert(offsetof(PdLuaCompatibleHeader, has_gui) == 0x78 + kPdluaShift, "has_gui offset for PlugData ABI");
 static_assert(offsetof(PdLuaCompatibleHeader, gfx.width) == 0x80 + kPdluaShift, "gfx.width offset for PlugData ABI");
-static_assert(offsetof(PdLuaCompatibleHeader, gfx.plugdata_draw_callback) == 0x98 + kPdluaShift, "plugdata_draw_callback offset for PlugData ABI");
-static_assert(offsetof(PdLuaCompatibleHeader, properties.plugdata_properties_callback) == 0xD8 + kPdluaShift, "plugdata_properties_callback offset for PlugData ABI");
-static_assert(offsetof(PdLuaCompatibleHeader, pdlua_class) == 0xE0 + kPdluaShift, "pdlua_class offset for PlugData ABI");
-static_assert(sizeof(PdLuaCompatibleHeader) == 0xF8 + kPdluaShift, "PdLuaCompatibleHeader size for PlugData ABI");
+static_assert(offsetof(PdLuaCompatibleHeader, gfx.current_layer) == 0x90 + kPdluaShift, "current_layer offset for PlugData ABI");
+static_assert(offsetof(PdLuaCompatibleHeader, gfx.v1) == kPdluaTail + kPdluaShift, "t_pdlua tail offset for PlugData ABI");
+static_assert(offsetof(PdluaTailV1, plugdata_draw_callback) == 0x98 - kPdluaTail, "v1 draw callback");
+static_assert(offsetof(PdluaTailV1, pdlua_gfx_repaint) == 0xD0 - kPdluaTail, "v1 repaint");
+static_assert(offsetof(PdluaTailV1, plugdata_properties_callback) == 0xD8 - kPdluaTail, "v1 properties callback");
+static_assert(offsetof(PdluaTailV1, pdlua_class) == 0xE0 - kPdluaTail, "v1 pdlua_class");
+static_assert(sizeof(PdluaTailV1) == 0xF8 - kPdluaTail, "v1 size");
+static_assert(offsetof(PdluaTailV2, pdlua_gfx_select) == 0xA8 - kPdluaTail, "v2 select");
+static_assert(offsetof(PdluaTailV2, plugdata_draw_callback) == 0xB0 - kPdluaTail, "v2 draw callback");
+static_assert(offsetof(PdluaTailV2, pdlua_gfx_repaint) == 0xE8 - kPdluaTail, "v2 repaint");
+static_assert(offsetof(PdluaTailV2, plugdata_properties_callback) == 0xF0 - kPdluaTail, "v2 properties callback");
+static_assert(offsetof(PdluaTailV2, pdlua_class) == 0xF8 - kPdluaTail, "v2 pdlua_class");
+static_assert(sizeof(PdluaTailV2) == 0x110 - kPdluaTail, "v2 size");
+static_assert(sizeof(PdLuaCompatibleHeader) == 0x110 + kPdluaShift, "PdLuaCompatibleHeader size (the larger layout)");
 #endif
+
+// Which t_pdlua layout this PlugData uses. Up to 0.9.3 (plugdata_register_class): v1. On 0.9.4+ a throwaway
+// [pdlua] object tells: pdlua_object_new() stores the object's own class in pdlua_class, which is at +0xE0 in v1
+// and at +0xF8 in v2 (in v2, +0xE0 holds a function pointer or null, never the class). Unknown: v2, the newest.
+// Must run on Pd's thread with a current canvas (from an object's constructor).
+inline void detectPdluaLayout() {
+    auto& state = pdluaLayoutState();
+    if (state.load(std::memory_order_relaxed) != 0) return;
+    if (getPlugDataRegisterClass()) {
+        state.store(1);
+        return;
+    }
+    if (!isPlugDataLuaHost()) return;   // Pd Vanilla: nothing to detect (and a later object may not retry)
+    int layout = 2;
+#if INTPTR_MAX == INT64_MAX
+    t_pd* prev = pd_newest();
+    typedmess(&pd_objectmaker, gensym("pdlua"), 0, nullptr);
+    t_pd* probe = pd_newest();
+    if (probe && probe != prev) {
+        const auto* base = reinterpret_cast<const unsigned char*>(probe);
+        const t_class* own = *probe;
+        const t_class* atV1 = nullptr;
+        const t_class* atV2 = nullptr;
+        std::memcpy(&atV1, base + 0xE0 + kPdluaShift, sizeof atV1);
+        if (atV1 == own) {
+            layout = 1;
+        } else {
+            std::memcpy(&atV2, base + 0xF8 + kPdluaShift, sizeof atV2);
+            if (atV2 != own) post("gramsci: unknown PlugData pdlua layout, assuming the newest");
+        }
+        pd_free(probe);
+    } else {
+        post("gramsci: could not create [pdlua] to check PlugData's layout, assuming the newest");
+    }
+#endif
+    state.store(layout);
+}
 
 inline void ensurePlugDataBridgeLoaded(t_canvas* cnv) {
     static bool loaded = false;
@@ -1765,9 +1860,14 @@ public:
         setColor(c.r, c.g, c.b, c.a / 255.0f);
     }
 
-    // The ink of the canvas itself, for what is drawn straight on it: PlugData gives the text color of its
-    // canvas theme (color id 1), whatever it is; elsewhere `fallback` (Pd Vanilla has a light canvas)
+    // The ink of the canvas itself, for what is drawn straight on it: PlugData up to 0.9.4-test1 gives the text
+    // color of its canvas theme (color id 1), whatever it is; elsewhere `fallback` (Pd Vanilla has a light canvas,
+    // and 0.9.4-test2+ dropped the color ids)
     void setCanvasColor(const Color& fallback) {
+        if (pdluaLayoutV2()) {
+            setColor(fallback);
+            return;
+        }
         current_color_ = fallback;
         if (!pd_cb_) return;
         t_atom a;
@@ -2519,11 +2619,11 @@ public:
         hdr.gfx.height = ih + cap_t_ + cap_b_;
         const int bw = hdr.gfx.width, bh = hdr.gfx.height;     // the whole box, caption included
 
-        if (hdr.gfx.plugdata_draw_callback) {
+        if (hdr.drawCallback()) {
             t_atom args[2];
             SETFLOAT(&args[0], static_cast<t_float>(bw));
             SETFLOAT(&args[1], static_cast<t_float>(bh));
-            hdr.gfx.plugdata_draw_callback(this, -1, gensym("lua_resized"), 2, args);
+            hdr.drawCallback()(this, -1, gensym("lua_resized"), 2, args);
         } else if (tk_visible_ && hdr.canvas && glist_isvisible(hdr.canvas) &&
                    gobj_shouldvis(&hdr.pd.te_g, hdr.canvas)) {
             t_canvas* cnv = glist_getcanvas(hdr.canvas);
@@ -2804,7 +2904,7 @@ public:
     }
 
     // --- Text helpers that hide the Vanilla (bitmap) / PlugData (vector font) differences ---
-    bool isPlugDataBackend() const { return isRunningInPlugData() || hdr.gfx.plugdata_draw_callback != nullptr; }
+    bool isPlugDataBackend() const { return isRunningInPlugData() || hdr.drawCallback() != nullptr; }
 
     // PlugData <= 0.9.3 sends the keyboard only to real [key] objects: capture it ourselves (gr_keymon.h).
     // 0.9.4+ broadcasts #key / #keyname like Pd Vanilla.
@@ -3289,7 +3389,7 @@ public:
     // Must be called from Pd's main scheduler thread (e.g. a t_clock callback)
     void pollExternalFrameOnMainThread() {
         if (!frame_ready_.exchange(false, std::memory_order_acq_rel)) return;
-        if (hdr.gfx.plugdata_draw_callback) {
+        if (hdr.drawCallback()) {
             triggerImmediateOrAsyncRender(LAYER_MAIN);
         } else if (hdr.canvas && glist_isvisible(hdr.canvas) &&
                    gobj_shouldvis(&hdr.pd.te_g, hdr.canvas)) {
@@ -3308,18 +3408,34 @@ public:
         hdr.gfx.height = 80;
         hdr.gfx.object = this;
         hdr.gfx.current_layer = -1;
-        hdr.gfx.plugdata_draw_callback = nullptr;
-        hdr.pdlua_class = pd_class_;
-        hdr.pdlua_class_gfx = pd_class_;
+        detectPdluaLayout();   // before anything below touches the v1/v2 tail
+        hdr.drawCallback() = nullptr;
 
-        if (want_gui && isPlugDataLuaHost()) {   // PlugData 0.9.4+ calls these directly (a null one crashes it)
-            hdr.gfx.pdlua_gfx_repaint = &Object::luaRepaint;
-            hdr.gfx.pdlua_gfx_mouse_down = &Object::luaMouseDown;
-            hdr.gfx.pdlua_gfx_mouse_up = &Object::luaMouseUp;
-            hdr.gfx.pdlua_gfx_mouse_move = &Object::luaMouseMove;
-            hdr.gfx.pdlua_gfx_mouse_drag = &Object::luaMouseDrag;
-            hdr.gfx.pdlua_gfx_mouse_enter = &Object::luaMouseIgnore;
-            hdr.gfx.pdlua_gfx_mouse_exit = &Object::luaMouseIgnore;
+        if (pdluaLayoutV2()) {
+            auto& t = hdr.gfx.v2;
+            t.pdlua_class = t.pdlua_class_gfx = pd_class_;
+            if (want_gui && isPlugDataLuaHost()) {   // PlugData calls these directly (a null one crashes it)
+                t.pdlua_gfx_select = &Object::luaSelect;
+                t.pdlua_gfx_repaint = &Object::luaRepaint;
+                t.pdlua_gfx_mouse_down = &Object::luaMouseDown;
+                t.pdlua_gfx_mouse_up = &Object::luaMouseUp;
+                t.pdlua_gfx_mouse_move = &Object::luaMouseMove;
+                t.pdlua_gfx_mouse_drag = &Object::luaMouseDrag;
+                t.pdlua_gfx_mouse_enter = &Object::luaMouseIgnore;
+                t.pdlua_gfx_mouse_exit = &Object::luaMouseIgnore;
+            }
+        } else {
+            auto& t = hdr.gfx.v1;
+            t.pdlua_class = t.pdlua_class_gfx = pd_class_;
+            if (want_gui && isPlugDataLuaHost()) {   // 0.9.4-test1
+                t.pdlua_gfx_repaint = &Object::luaRepaint;
+                t.pdlua_gfx_mouse_down = &Object::luaMouseDown;
+                t.pdlua_gfx_mouse_up = &Object::luaMouseUp;
+                t.pdlua_gfx_mouse_move = &Object::luaMouseMove;
+                t.pdlua_gfx_mouse_drag = &Object::luaMouseDrag;
+                t.pdlua_gfx_mouse_enter = &Object::luaMouseIgnore;
+                t.pdlua_gfx_mouse_exit = &Object::luaMouseIgnore;
+            }
         }
 
         if (want_gui) {
@@ -3390,7 +3506,7 @@ public:
 
     static void onRefineTick(Object* self) {
         static constexpr double kNext[kRefineSteps] = {250.0, 900.0, 2500.0, 0.0};
-        if (self->hdr.gfx.plugdata_draw_callback) {
+        if (self->hdr.drawCallback()) {
             StateLock lk(self->state_mutex_);
             self->triggerImmediateOrAsyncRender(LAYER_ALL);
         }
@@ -3482,22 +3598,22 @@ public:
         if (mask == 0) return;
 
         // Path A: PlugData Native NanoVG Backend
-        if (hdr.gfx.plugdata_draw_callback) {
+        if (hdr.drawCallback()) {
             ensurePlugDataBridgeLoaded(hdr.canvas);
             mask = prepareLayers(mask);
             if (mask & LAYER_BACKGROUND) {
                 hdr.gfx.current_layer = 1;
-                hdr.gfx.plugdata_draw_callback(this, 1, gensym("lua_start_paint"), 0, nullptr);
-                Graphics gBg(nullptr, this, 1, hdr.gfx.plugdata_draw_callback);
+                hdr.drawCallback()(this, 1, gensym("lua_start_paint"), 0, nullptr);
+                Graphics gBg(nullptr, this, 1, hdr.drawCallback());
                 paintBackground(gBg);
-                hdr.gfx.plugdata_draw_callback(this, 1, gensym("lua_end_paint"), 0, nullptr);
+                hdr.drawCallback()(this, 1, gensym("lua_end_paint"), 0, nullptr);
             }
             if (mask & LAYER_MAIN) {
                 hdr.gfx.current_layer = 2;
-                hdr.gfx.plugdata_draw_callback(this, 2, gensym("lua_start_paint"), 0, nullptr);
-                Graphics gMain(nullptr, this, 2, hdr.gfx.plugdata_draw_callback);
+                hdr.drawCallback()(this, 2, gensym("lua_start_paint"), 0, nullptr);
+                Graphics gMain(nullptr, this, 2, hdr.drawCallback());
                 paintMain(gMain);
-                hdr.gfx.plugdata_draw_callback(this, 2, gensym("lua_end_paint"), 0, nullptr);
+                hdr.drawCallback()(this, 2, gensym("lua_end_paint"), 0, nullptr);
             }
             hdr.gfx.current_layer = -1;
             return;
@@ -3541,7 +3657,7 @@ public:
             self->triggerImmediateOrAsyncRender(mask);
         }
         // If worker finished a frame while clock was ticking, queue the 60-byte GUI flush
-        if (!self->hdr.gfx.plugdata_draw_callback) {
+        if (!self->hdr.drawCallback()) {
             const bool visible = self->hdr.canvas && glist_isvisible(self->hdr.canvas) &&
                                  gobj_shouldvis(&self->hdr.pd.te_g, self->hdr.canvas);
             if (self->frame_ready_.exchange(false, std::memory_order_acq_rel)) {
@@ -4117,7 +4233,7 @@ public:
         if (isPlugDataLuaHost()) {
             // PlugData sets the callback only while it fills the Inspector (a call without it comes from
             // the context menu, just before that)
-            if (auto cb = self->hdr.properties.plugdata_properties_callback) {
+            if (auto cb = self->hdr.propertiesCallback()) {
                 StateLock lk(self->state_mutex_);
                 self->combo_methods_.clear();
                 PropertyBuilder b{self, cb};
@@ -4127,8 +4243,8 @@ public:
             }
             return;
         }
-        if (self->hdr.properties.plugdata_properties_callback) {
-            PropertyBuilder b{self, self->hdr.properties.plugdata_properties_callback};
+        if (self->hdr.propertiesCallback()) {
+            PropertyBuilder b{self, self->hdr.propertiesCallback()};
             b.addInfo("Instantiation", self->creationLine());
             self->declareAll(b);
             self->patchProperty(b);
@@ -4908,6 +5024,12 @@ public:
     static void luaMouseMove(void* o, int x, int y) { luaMouse(o, x, y, 2); }
     static void luaMouseDrag(void* o, int x, int y) { luaMouse(o, x, y, 3); }
     static void luaMouseIgnore(void*, int, int) {}
+    // 0.9.4-test2+: PlugData reports its own selection (it draws the outline itself)
+    static void luaSelect(void* o, int state) {
+        auto* self = static_cast<Object*>(o);
+        self->hdr.gfx.v2.is_selected = state;
+        self->selected_ = (state != 0);
+    }
     // "Open lua editor" in PlugData's context menu of graphical objects: the object may hook it (gr.text
     // starts editing its text there, which also covers the double click in PlugData's edit mode)
     static void dispatchMenuOpen(Object* o) { static_cast<Derived*>(o)->menuOpen(); }

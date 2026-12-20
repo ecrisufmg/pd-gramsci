@@ -599,7 +599,7 @@ private:
 
     // PlugData: ask for a native text field covering the object (no-op where unsupported)
     void requestNativeEditor() {
-        if (!use_native_editor || gramsci::isPlugDataLuaHost() || !hdr.gfx.plugdata_draw_callback || native_editor) return;
+        if (!use_native_editor || gramsci::isPlugDataLuaHost() || !hdr.drawCallback() || native_editor) return;
         native_editor = true;
         const std::string t = buffer;
         t_atom a[6];
@@ -609,14 +609,14 @@ private:
         SETFLOAT(&a[3], static_cast<float>(width()) - 2.0f);
         SETFLOAT(&a[4], static_cast<float>(height()) - 2.0f);
         SETFLOAT(&a[5], fitFont(t.empty() ? "0" : t));
-        hdr.gfx.plugdata_draw_callback(this, -1, gensym("lua_edit_text"), 6, a);
+        hdr.drawCallback()(this, -1, gensym("lua_edit_text"), 6, a);
     }
 
     void closeNativeEditor() {
         if (!native_editor) return;
         native_editor = false;
-        if (hdr.gfx.plugdata_draw_callback)
-            hdr.gfx.plugdata_draw_callback(this, -1, gensym("lua_edit_close"), 0, nullptr);
+        if (hdr.drawCallback())
+            hdr.drawCallback()(this, -1, gensym("lua_edit_close"), 0, nullptr);
     }
 
     void confirmTyping() {

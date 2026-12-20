@@ -539,7 +539,7 @@ inline const PdLuaCompatibleHeader* header(const void* hdr) { return static_cast
 
 inline void paint(State& st) {
     const auto* h = header(st.hdr);
-    const DrawCb cb = h->gfx.plugdata_draw_callback;
+    const DrawCb cb = h->drawCallback();
     if (!cb || st.path.empty()) return;
     st.shownW = h->gfx.width; st.shownH = h->gfx.height;
     t_atom a[3];
@@ -632,7 +632,7 @@ inline void resizeTexture(State& st, int w, int h) {
 inline StatePtr prepare(void* hdr) {
     if (!hdr || !available()) return nullptr;
     const auto* h = header(hdr);
-    if (!h->gfx.plugdata_draw_callback || h->gfx.width <= 0 || h->gfx.height <= 0) return nullptr;
+    if (!h->drawCallback() || h->gfx.width <= 0 || h->gfx.height <= 0) return nullptr;
     StatePtr st = find(hdr);
     if (!st) {
         st = std::make_shared<State>();

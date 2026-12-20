@@ -1540,7 +1540,7 @@ public:
     // PlugData's own text field, opt-in: the released versions ignore the request. The answer is
     // "textedited <text> <1 Return | 2 focus lost | 0 cancelled>".
     bool requestNativeEditor() {
-        if (!native_opt_ || !isPlugDataBackend() || !hdr.gfx.plugdata_draw_callback) return false;
+        if (!native_opt_ || !isPlugDataBackend() || !hdr.drawCallback()) return false;
         if (native_editor_) return true;
         stopKeyCapture();
         native_editor_ = true;
@@ -1552,15 +1552,15 @@ public:
         SETFLOAT(&a[3], r.w);
         SETFLOAT(&a[4], r.h);
         SETFLOAT(&a[5], 10.0f);
-        hdr.gfx.plugdata_draw_callback(this, -1, gensym("lua_edit_text"), 6, a);
+        hdr.drawCallback()(this, -1, gensym("lua_edit_text"), 6, a);
         return true;
     }
 
     void closeNativeEditor() {
         if (!native_editor_) return;
         native_editor_ = false;
-        if (hdr.gfx.plugdata_draw_callback)
-            hdr.gfx.plugdata_draw_callback(this, -1, gensym("lua_edit_close"), 0, nullptr);
+        if (hdr.drawCallback())
+            hdr.drawCallback()(this, -1, gensym("lua_edit_close"), 0, nullptr);
     }
 
     // ---- keyboard & clipboard: native capture in PlugData (macOS, Windows), else #key / #keyname

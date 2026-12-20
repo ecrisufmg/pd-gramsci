@@ -13,7 +13,7 @@
 // everything is resolved at run time:
 //   * local symbols of the PlugData executable (_nvgUpdateImage and
 //     LuaObject::allDrawTargets) through LC_SYMTAB of the Mach-O image in memory,
-//     located with dladdr from hdr.gfx.plugdata_draw_callback;
+//     located with dladdr from hdr.drawCallback();
 //   * internal layout (ankerl map, SmallArray, segmented_map, NVGFramebuffer)
 //     read at offsets checked in the v0.9.3 binary (arm64 and x86_64);
 //   * every read of PlugData memory goes through vm_read_overwrite: an invalid
@@ -116,7 +116,7 @@ constexpr size_t kCountOff = 0x350;
 constexpr size_t kPairStride = 40;   // sizeof(pair<int, NVGFramebuffer>)
 constexpr size_t kSegBits = 6;       // 64 elements per block of 4096 bytes (rounded)
 constexpr size_t kFbInPair = 8;      // NVGFramebuffer inside the pair
-constexpr size_t kGfxCallbackOff = 0x98;  // hdr.gfx.plugdata_draw_callback (see gramsci.hpp)
+constexpr size_t kGfxCallbackOff = 0x98;  // hdr.drawCallback() (see gramsci.hpp)
 constexpr int kTriggerLayer = 3;     // empty layer used only to request a repaint
 
 using DrawCb = void (*)(void*, int, t_symbol*, int, t_atom*);
