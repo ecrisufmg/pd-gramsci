@@ -100,7 +100,6 @@
 #X obj 30 298 gr.text 1 Unmute DAC 2 Adjust Rate/Color 3 Click Trigger @balloon tip @tail down @width 360;
 #A gr-size 360 57;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;
@@ -139,7 +138,6 @@
 #X obj 370 388 gr.ctl @width 230 @height 36 @header 0 @view two;
 #A gr-size 149 36;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop int fullwidth 230;
 #A gr-prop combo viewindex 1;
 #A gr-prop bool header 0;
@@ -158,7 +156,6 @@
 #X obj 370 464 gr.ctl @width 310 @height 110 @header 0 @view two;
 #A gr-size 130 110;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop int fullwidth 310;
 #A gr-prop combo viewindex 1;
 #A gr-prop bool header 0;
@@ -218,7 +215,6 @@
 #X obj 886 314 gr.prop @all 1 @width 386 @height 200;
 #A gr-size 386 20;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text caption;
 #A gr-prop combo captionpos 0;
 #A gr-data name pitch;

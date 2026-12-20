@@ -2,7 +2,6 @@
 #X obj 20 10 gr.panel @width 1270 @height 30 @fill surface @label 120 bodies / 120 mallets / 120 resonators @labelsize 14 @padding 8;
 #A gr-size 1270 30;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text label 120 bodies / 120 mallets / 120 resonators;
 #A gr-prop text sublabel;
 #A gr-prop combo fill_role 1;

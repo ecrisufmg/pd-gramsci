@@ -102,7 +102,6 @@
 #X obj 30 394 gr.net.server 8643 @on 0 @width 320;
 #A gr-size 320 48;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop bool on 1;
 #A gr-prop int port 8643;
 #A gr-prop text root;
@@ -139,7 +138,6 @@
 #X obj 176 328 gr.text 1 Click on 1 (starts server + controller) @balloon tip @tail left @width 235;
 #A gr-size 235 66;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;
@@ -172,7 +170,6 @@
 #X obj 688 872 gr.text 2 Move controls here (or click open for browser) @balloon note @tail left @width 225;
 #A gr-size 225 66;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;
@@ -432,7 +429,6 @@
 #X obj 630 250 gr.osc.send 127.0.0.1 9000 @width 380;
 #A gr-size 380 100;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop bool on 1;
 #A gr-prop text host 127.0.0.1;
 #A gr-prop int port 9000;
@@ -478,7 +474,6 @@
 #X obj 630 432 gr.osc.receive 9000 @queue 200 @on 0 @width 380;
 #A gr-size 380 72;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop bool on 0;
 #A gr-prop int port 9000;
 #A gr-prop text addr;
@@ -495,7 +490,6 @@
 #X obj 630 636 gr.osc.send 127.0.0.1 9001 @width 380;
 #A gr-size 380 100;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop bool on 1;
 #A gr-prop text host 127.0.0.1;
 #A gr-prop int port 9001;
@@ -521,7 +515,6 @@
 #X obj 340 498 gr.text 1 Switch on receive (9000) and controller (/stage) @balloon tip @tail right @width 270;
 #A gr-size 270 66;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;
@@ -554,7 +547,6 @@
 #X obj 890 90 gr.text 2 Click messages to send UDP to port 9000 @balloon tip @tail left @width 270;
 #A gr-size 270 66;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;
@@ -587,7 +579,6 @@
 #X obj 1040 708 gr.text 3 Or drag widgets above to send OSC out (9001 + console) @balloon note @tail up @width 220;
 #A gr-size 220 74;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;

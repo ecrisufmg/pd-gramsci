@@ -2,7 +2,6 @@
 #X obj 20 10 gr.panel @width 1370 @height 30 @fill surface @label a force field from a dancer: bodies on the horizontal plane @labelsize 14 @padding 8;
 #A gr-size 1370 30;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text label a force field from a dancer: bodies on the horizontal plane;
 #A gr-prop text sublabel;
 #A gr-prop combo fill_role 1;
@@ -31,7 +30,6 @@
 #X obj 20 145 gr.osc.receive 11001 @queue 512 @width 400;
 #A gr-size 400 72;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop bool on 1;
 #A gr-prop int port 11001;
 #A gr-prop text addr;
@@ -44,7 +42,6 @@
 #X obj 20 260 gr.osc.route 6 /leds/flow/vectors /leds/flow/arrows /leds/centroid /leds/sync/frame /leds/flow/energy /leds/sync/start @width 400;
 #A gr-size 400 129;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop int slots 6;
 #A gr-prop int port 0;
 #A gr-prop bool follow 0;

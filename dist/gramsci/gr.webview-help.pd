@@ -99,7 +99,6 @@
 #X obj 30 294 gr.ctl @title P5_Geom_Controls @width 310 @height 106 @view two;
 #A gr-size 187 106;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop int fullwidth 310;
 #A gr-prop combo viewindex 1;
 #A gr-prop bool header 1;
@@ -126,7 +125,6 @@
 #X obj 391 441 gr.ctl @title Audio_Source @width 264 @height 54 @view two;
 #A gr-size 205 54;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop int fullwidth 264;
 #A gr-prop combo viewindex 1;
 #A gr-prop bool header 1;
@@ -381,7 +379,6 @@
 #X obj 30 166 gr.ctl @title ThreeJS_Controls @width 520 @height 196 @view two;
 #A gr-size 208 196;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop int fullwidth 520;
 #A gr-prop combo viewindex 1;
 #A gr-prop bool header 1;
@@ -453,7 +450,6 @@
 #X obj 824 328 gr.text Unmute! @balloon note @tail left @width 96;
 #A gr-size 96 49;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;
@@ -555,7 +551,6 @@
 #X obj 30 166 gr.ctl @title PDF_Controls @width 540 @height 80 @view two;
 #A gr-size 121 80;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop int fullwidth 540;
 #A gr-prop combo viewindex 1;
 #A gr-prop bool header 1;
@@ -678,7 +673,6 @@
 #X obj 30 150 gr.ctl @title VexFlow_Controls @width 540 @height 118 @view two;
 #A gr-size 191 118;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop int fullwidth 540;
 #A gr-prop combo viewindex 1;
 #A gr-prop bool header 1;
@@ -738,7 +732,6 @@
 #X obj 1180 232 gr.text Unmute! @balloon note @tail left @width 96;
 #A gr-size 96 49;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;
@@ -1756,7 +1749,6 @@
 #X obj 648 294 gr.ctl @title KineticMesh_Controls @width 320 @height 166 @view two;
 #A gr-size 206 166;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop int fullwidth 320;
 #A gr-prop combo viewindex 1;
 #A gr-prop bool header 1;
@@ -1809,7 +1801,6 @@
 #X obj 222 810 gr.text Unmute! @balloon note @tail left @width 78;
 #A gr-size 90 49;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;
@@ -1847,7 +1838,6 @@
 #X obj 345 343 gr.text on/off @balloon note @tail down @width 78;
 #A gr-size 90 57;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;
@@ -1880,7 +1870,6 @@
 #X obj 985 388 gr.text on/off @balloon note @tail down @width 78;
 #A gr-size 90 57;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text format;
 #A gr-prop combo align 0;
 #A gr-prop bool wordmark 0;

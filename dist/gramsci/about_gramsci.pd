@@ -2,7 +2,6 @@
 #X obj 7 11 gr.panel @fill_custom #ffffff;
 #A gr-size 1138 820;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text label;
 #A gr-prop text sublabel;
 #A gr-prop combo fill_role 27;
@@ -33,7 +32,6 @@
 #X obj 30 352 gr.text @text "General Resources and Apparatuses for Modeling \\\, Sketching and Composing Interactions" @fontsize 20 @width 840 @height 56 @align center @keep 1 @color #1C1C1C @bg #FFFFFF;
 #A gr-size 840 56;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text text General Resources and Apparatuses for Modeling\, Sketching and Composing Interactions;
 #A gr-prop text format;
 #A gr-prop combo align 1;
@@ -66,7 +64,6 @@
 #X obj 106 409 gr.text @text "Graphical objects for Pure Data and PlugData \\\, with help files \\\, examples and a shared visual language." @fontsize 17 @width 840 @height 40 @keep 1 @color #1C1C1C @bg #FFFFFF;
 #A gr-size 840 40;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text text Graphical objects for Pure Data and PlugData\, with help files\, examples and a shared visual language.;
 #A gr-prop text format;
 #A gr-prop combo align 0;
@@ -99,7 +96,6 @@
 #X obj 106 489 gr.text @text Developed at:<br> ECrIS - Espaço de Criação e Investigação Sonora<br> CPMC - Centro de Pesquisa em Música Contemporânea<br> Escola de Música<br> UFMG - Universidade Federal de Minas Gerais<br> Belo Horizonte \, MG \, Brazil @fontsize 13.4 @width 840 @height 40 @keep 1 @color #1C1C1C @bg #FFFFFF;
 #A gr-size 962 134;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text text Developed at:<br> ECrIS - Espaço de Criação e Investigação Sonora<br> CPMC - Centro de Pesquisa em Música Contemporânea<br> Escola de Música<br> UFMG - Universidade Federal de Minas Gerais<br> Belo Horizonte\, MG\, Brazil;
 #A gr-prop text format;
 #A gr-prop combo align 0;
@@ -132,7 +128,6 @@
 #X obj 106 451 gr.text @text "Objects \\\, help files and examples: José Henrique Padovani." @fontsize 17 @width 840 @height 40 @keep 1 @color #1C1C1C @bg #FFFFFF;
 #A gr-size 840 40;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text text Objects\, help files and examples: José Henrique Padovani.;
 #A gr-prop text format;
 #A gr-prop combo align 0;
@@ -186,7 +181,6 @@
 #X obj 106 628 gr.text @text https://ecris.cc @fontsize 16 @url https://ecris.cc @link 1 @color #1C1C1C @linkcolor #0600D0 @bg #FFFFFF;
 #A gr-size 177 21;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text text https://ecris.cc;
 #A gr-prop text format;
 #A gr-prop combo align 0;
@@ -219,7 +213,6 @@
 #X obj 106 652 gr.text @text https://github.com/ecrisufmg @fontsize 16 @url https://github.com/ecrisufmg @link 1 @color #1C1C1C @linkcolor #0600D0 @bg #FFFFFF;
 #A gr-size 251 21;
 #A gr-keep 1;
-#A gr-theme custom;
 #A gr-prop text text https://github.com/ecrisufmg;
 #A gr-prop text format;
 #A gr-prop combo align 0;
