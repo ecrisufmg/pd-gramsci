@@ -1,8 +1,6 @@
-  <p align="right">
-    <a href="https://ecris.cc"><img src="dist/gramsci/logo_ecris-readme.png" alt="ECrIS - espaço de criação e investigação sonora" height="110"></a>
-</p>
+
 <p align="center">
-  <img src="dist/gramsci/gramsci-readme.png" alt="gr.amsci" height="110">
+  <img src="dist/gramsci/gramsci-readme.png" alt="gr.amsci" height="110"> <span style="display: inline-block; width: 80px;"></span>  <a href="https://ecris.cc"><img src="dist/gramsci/logo_ecris-readme.png" alt="ECrIS - espaço de criação e investigação sonora" height="110"></a>
   </p>
 
 
