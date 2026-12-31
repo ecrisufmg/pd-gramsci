@@ -21,7 +21,10 @@ Versions follow [Semantic Versioning](https://semver.org).
 - plugdata: possible memory corruption when an object was created again with its connections, and changes in the macOS
   properties panel applied outside Pd's thread.
 - Global themes and settings no longer change environment variables while other threads may read them.
-- Helps: empty cells of the reference tables showed the word "comment"; the help of `gr.adc~` was out of date.
+- `gr.webview`: a file was left in `/dev/shm` (Linux) or `/tmp` (macOS) when Pd quit before the first picture of the
+  page.
+- Helps: empty cells of the reference tables showed the word "comment"; the help of `gr.adc~` was out of date;
+  the helps of `gr.net.server` and `gr.amb.manipulate~` printed errors when opened.
 
 ### Added
 
