@@ -99,10 +99,22 @@ def numbered_name(name, n):
 
 
 def escape_pd(text):
-    """Escapes what has a meaning in a .pd file; commas and semicolons are separate atoms."""
-    text = str(text).replace("\\", "")
-    text = re.sub(r"([,;])", r" \\\1 ", text).replace("$", "\\$")
-    return " ".join(text.split())
+    """Escapes what has a meaning in a .pd file; commas and semicolons are separate atoms.
+
+    A backslash means what it means in Pd: before a space, a space inside a word; before another
+    one, a backslash; before anything else it says nothing."""
+    words, word = [], ""
+    for part in re.findall(r"\\[ \\]|[\s\S]", str(text)):
+        if len(part) == 2:
+            word += part
+        elif part == "\\":
+            continue
+        elif part.isspace() or part in ",;":
+            words += [word, "\\" + part if part in ",;" else ""]
+            word = ""
+        else:
+            word += "\\$" if part == "$" else part
+    return " ".join(w for w in words + [word] if w)
 
 
 def check_patch(patch, depth=0):
@@ -160,7 +172,8 @@ def unsafe_items(patch, unsafe):
     found = []
     for box in patch["objects"]:
         if box["type"] == "obj":
-            words = box["text"].split()
+            # as Pd will read it: a backslash must not hide a name ("sh\\ell")
+            words = box["text"].replace("\\", "").split() or [""]
             name = words[0]
             if (name in unsafe or name.split("/")[-1] in unsafe
                     or (name in ("s", "send") and len(words) > 1 and reaches_pd(words[1]))):

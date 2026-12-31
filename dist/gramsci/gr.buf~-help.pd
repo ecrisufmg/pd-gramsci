@@ -862,7 +862,6 @@
 #X text 320 1016 changes array prefix \; zeroes samples \; reloads/redraws after external writes, f 42;
 #X obj 30 1076 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1084 bang / info / size / channels / duration, f 15;
-#X text 150 1084 , f 22;
 #X text 320 1084 emits [<real_prefix> <ch> <frames> <ms>] + [sr <hz>] \, or individual queries, f 42;
 #X obj 30 1162 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 28 1184 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label messages: transport \, poly and buses @labelsize 12 @padding 8;
@@ -928,7 +927,6 @@
 #X text 320 2084 display rate (30) \, ruler font \, color theme and appearance, f 42;
 #X obj 30 2162 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 2170 properties / keep / saveargs / arguments, f 15;
-#X text 150 2170 , f 22;
 #X text 320 2170 opens properties \; saves state with patch \; updates/reinstantiates arguments, f 42;
 #X obj 30 2248 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 652 48 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label arguments and attributes @labelsize 12 @padding 8;

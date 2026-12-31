@@ -28,6 +28,7 @@ struct Receiver;
 
 struct BusHub {
     std::unordered_map<t_symbol*, Bus*> buses;
+    t_clock* length_check_clock = nullptr;
     t_clock* dsp_update_clock = nullptr;
     bool dsp_update_pending = false;
 };
@@ -43,8 +44,12 @@ struct Bus {
     std::vector<Receiver*> receivers;
 
     int dsp_senders = 0;
-    int sender_step = 0;
+    // A pass is one round of the senders over a block: the first of them replaces the contents of the bus, the
+    // others add to it. It ends when time moves or when a sender comes back (overlap and upsampling run a
+    // block several times in the same logical time).
+    unsigned pass = 0;
     double last_time = -1.0;
+    bool length_warned = false;
 };
 
 struct Sender {
@@ -56,6 +61,7 @@ struct Sender {
     int dsp_chans = 1;
     int dsp_length = 64;
     bool in_dsp = false;
+    unsigned last_pass = 0;
 };
 
 struct Receiver {
@@ -83,6 +89,8 @@ void dspUpdateTick(void* /*unused*/) {
     if (pd_getdspstate()) canvas_update_dsp();
 }
 
+void lengthCheckTick(void* unused);
+
 BusHub* getHub() {
     t_symbol* s = gensym("#gr.send.hub");
     if (s->s_thing && !std::strcmp(class_getname(*s->s_thing), "gr.send.hub"))
@@ -91,6 +99,7 @@ BusHub* getHub() {
     auto* h = reinterpret_cast<HubHolder*>(pd_new(cls));
     h->hub = new BusHub();
     h->hub->dsp_update_clock = clock_new(nullptr, reinterpret_cast<t_method>(dspUpdateTick));
+    h->hub->length_check_clock = clock_new(nullptr, reinterpret_cast<t_method>(lengthCheckTick));
     pd_bind(&h->pd, s);
     return h->hub;
 }
@@ -100,6 +109,24 @@ void scheduleDspUpdate() {
     if (!hub->dsp_update_pending) {
         hub->dsp_update_pending = true;
         clock_delay(hub->dsp_update_clock, 0);
+    }
+}
+
+// After the DSP graph is built: senders and receivers with other block sizes than the bus are silent
+void lengthCheckTick(void* /*unused*/) {
+    for (auto& entry : getHub()->buses) {
+        Bus* b = entry.second;
+        void* owner = nullptr;
+        int other = 0;
+        for (Sender* s : b->senders)
+            if (s->in_dsp && s->dsp_length != b->length) { owner = &s->obj; other = s->dsp_length; }
+        if (b->dsp_senders > 0)
+            for (Receiver* r : b->receivers)
+                if (r->in_dsp && r->dsp_length != b->length) { owner = &r->obj; other = r->dsp_length; }
+        if (owner && !b->length_warned)
+            pd_error(owner, "gr.send~/gr.receive~ %s: block sizes differ (%d and %d), no signal passes between them",
+                     b->sym->s_name, b->length, other);
+        b->length_warned = owner != nullptr;
     }
 }
 
@@ -113,7 +140,6 @@ void resizeBus(Bus* b, int length, int nchans) {
     b->nchans = nchans;
     b->vec.assign(static_cast<size_t>(length) * static_cast<size_t>(nchans), 0);
     b->last_time = -1.0;
-    b->sender_step = 0;
 }
 
 int computeBusChans(const Bus* b) {
@@ -213,17 +239,13 @@ t_int* sendPerform(t_int* w) {
     if (x->explicit_chans > 0 && x->explicit_chans < use_chans) use_chans = x->explicit_chans;
     if (bus_chans < use_chans) use_chans = bus_chans;
 
-    bool first_in_block = false;
-    if (length == sys_getblksize()) {
-        double now = clock_getlogicaltime();
-        if (now != b->last_time) {
-            b->last_time = now;
-            first_in_block = true;
-        }
-    } else {
-        if (b->dsp_senders <= 1 || b->sender_step == 0) first_in_block = true;
-        if (b->dsp_senders > 0) b->sender_step = (b->sender_step + 1) % b->dsp_senders;
+    const double now = clock_getlogicaltime();
+    const bool first_in_block = now != b->last_time || x->last_pass == b->pass;
+    if (first_in_block) {
+        b->last_time = now;
+        if (++b->pass == 0) b->pass = 1;      // 0: a sender that has not run
     }
+    x->last_pass = b->pass;
 
     t_sample* out = b->vec.data();
     int n_copy = use_chans * length;
@@ -255,9 +277,9 @@ void sendDsp(Sender* x, t_signal** sp) {
             resizeBus(x->bus, x->dsp_length, x->bus->nchans);
         }
         x->bus->last_time = -1.0;
-        x->bus->sender_step = 0;
         syncBusDimensions(x->bus);
     }
+    clock_delay(getHub()->length_check_clock, 0);
     dsp_add(sendPerform, 4, x, sp[0]->s_vec,
             static_cast<t_int>(sp[0]->s_nchans), static_cast<t_int>(sp[0]->s_length));
 }
@@ -281,6 +303,7 @@ void* sendNew(t_symbol* /*s*/, int argc, t_atom* argv) {
     x->dsp_chans = 1;
     x->dsp_length = sys_getblksize();
     x->in_dsp = false;
+    x->last_pass = 0;
 
     t_symbol* name = &s_;
     if (argc >= 1 && argv[0].a_type == A_SYMBOL) name = atom_getsymbol(&argv[0]);
@@ -334,7 +357,14 @@ t_int* receivePerform(t_int* w) {
     int length = static_cast<int>(w[4]);
 
     Bus* b = x->bus;
-    if (!b || b->dsp_senders <= 0 || b->length != length || b->vec.empty()) {
+    // Nobody wrote for longer than a block: every sender is switched off ([switch~]) and what is left in the
+    // bus is old. (A receiver that runs before the senders reads the previous block.)
+    auto stale = [b, length] {
+        if (b->last_time < 0.0) return true;
+        const double block = static_cast<double>(std::max(length, sys_getblksize())) * 1000.0 / static_cast<double>(sys_getsr());
+        return clock_gettimesince(b->last_time) > block * 1.01;
+    };
+    if (!b || b->dsp_senders <= 0 || b->length != length || b->vec.empty() || stale()) {
         std::fill(out, out + static_cast<size_t>(out_nchans) * static_cast<size_t>(length), t_sample(0));
         return w + 5;
     }
@@ -359,6 +389,7 @@ void receiveDsp(Receiver* x, t_signal** sp) {
     }
     if (out_chans < 1) out_chans = 1;
     x->dsp_chans = out_chans;
+    clock_delay(getHub()->length_check_clock, 0);
     signal_setmultiout(&sp[0], out_chans);
     dsp_add(receivePerform, 4, x, sp[0]->s_vec,
             static_cast<t_int>(out_chans), static_cast<t_int>(sp[0]->s_length));

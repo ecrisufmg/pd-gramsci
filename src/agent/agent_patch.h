@@ -185,17 +185,33 @@ inline std::string numberedName(const std::string& name, int n) {
 }
 
 // Escapes the characters that have a meaning in a .pd file. Commas and semicolons are separate
-// atoms ("1 \, 0"): attached to a word they would be read as part of it.
+// atoms ("1 \, 0"): attached to a word they would be read as part of it. In `text` a backslash means what it
+// means in Pd: "\ " is a space inside a word, "\\" a backslash; before anything else it says nothing.
 inline std::string escapePd(const std::string& text) {
-    std::string spaced;
-    for (char c : text) {
-        if (c == '\\') continue;
-        if (c == ',' || c == ';') spaced += std::string(" \\") + c + " ";
-        else if (c == '$') spaced += "\\$";
-        else spaced += c;
+    std::string out, word;
+    auto endWord = [&] {
+        if (!word.empty()) out += (out.empty() ? "" : " ") + word;
+        word.clear();
+    };
+    for (size_t i = 0; i < text.size(); ++i) {
+        char c = text[i];
+        if (c == '\\') {
+            if (i + 1 < text.size() && (text[i + 1] == ' ' || text[i + 1] == '\\')) {
+                word += c;
+                word += text[++i];
+            }
+            continue;
+        }
+        if (isspace(static_cast<unsigned char>(c))) endWord();
+        else if (c == ',' || c == ';') {
+            endWord();
+            word = std::string("\\") + c;
+            endWord();
+        }
+        else if (c == '$') word += "\\$";
+        else word += c;
     }
-    std::string out;
-    for (const auto& w : splitWords(spaced)) out += (out.empty() ? "" : " ") + w;
+    endWord();
     return out;
 }
 
@@ -271,8 +287,11 @@ inline void unsafeItems(const json& patch, const std::set<std::string>& unsafeCl
     for (const auto& box : patch["objects"]) {
         const std::string type = box["type"], text = box["text"];
         if (type == "obj") {
-            const auto words = splitWords(text);
-            const std::string& name = words[0];
+            // as Pd will read it: a backslash must not hide a name ("sh\ell")
+            std::string plain = text;
+            plain.erase(std::remove(plain.begin(), plain.end(), '\\'), plain.end());
+            const auto words = splitWords(plain);
+            const std::string name = words.empty() ? "" : words[0];
             const size_t slash = name.find_last_of('/');
             const std::string base = slash == std::string::npos ? name : name.substr(slash + 1);
             if (unsafeClasses.count(name) || unsafeClasses.count(base) ||

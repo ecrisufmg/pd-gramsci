@@ -298,7 +298,6 @@
 #X text 964 128 196 Hz \, 0.12 \, 0.25), f 39;
 #X obj 654 188 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 196 details, f 18;
-#X text 794 196 , f 22;
 #X text 964 196 @freq \, @note \, @pos <0.03..0.5> \, @pressure <0..40> \, @blend <0..1> \, @stiff <0..1> \, @decay \, @hf_damp \, @slope \, @gain, f 39;
 #X obj 654 274 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 28 670 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label aliases & short forms @labelsize 12 @padding 8;
@@ -307,7 +306,6 @@
 #X text 340 700 meaning, f 39;
 #X obj 30 742 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
 #X text 30 750 details, f 18;
-#X text 170 750 , f 22;
 #X text 340 750 force = pressure \; panic = clear, f 39;
 #X obj 30 774 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 28 802 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label related objects @labelsize 12 @padding 8;

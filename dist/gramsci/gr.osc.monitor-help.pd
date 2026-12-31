@@ -416,7 +416,6 @@
 #X text 310 1338 stops recording, f 43;
 #X obj 30 1362 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1370 clear, f 18;
-#X text 170 1370 , f 18;
 #X text 310 1370 empties the addresses \, the history and the console, f 43;
 #X obj 30 1412 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1420 ttl, f 18;
@@ -424,11 +423,9 @@
 #X text 310 1420 forgets addresses silent for s seconds (0 = never), f 43;
 #X obj 30 1462 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1470 items, f 18;
-#X text 170 1470 , f 18;
 #X text 310 1470 sends the catalog to outlet 0, f 43;
 #X obj 30 1494 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1502 state \, bang, f 18;
-#X text 170 1502 , f 18;
 #X text 310 1502 sends the state to outlet 0, f 43;
 #X obj 30 1526 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1534 min / max, f 18;
@@ -487,7 +484,6 @@
 #X text 1066 542 default, f 24;
 #X obj 654 566 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
 #X text 654 574 @sel @follow, f 27;
-#X text 860 574 , f 27;
 #X text 1066 574 - \, 0, f 24;
 #X obj 654 598 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 606 @view @coords, f 27;
@@ -499,11 +495,9 @@
 #X text 1066 638 1, f 24;
 #X obj 654 680 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 688 @auto @sph @yaw @pitch, f 27;
-#X text 860 688 , f 27;
 #X text 1066 688 1 \, 0 \, 35 \, 25, f 24;
 #X obj 654 712 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 720 @dstyle @dpersist @ddecay, f 27;
-#X text 860 720 , f 27;
 #X text 1066 720 line \, keep \, 2, f 24;
 #X obj 654 744 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 752 @x @y @z, f 27;
@@ -511,7 +505,6 @@
 #X text 1066 752 0 \, 1 \, 2, f 24;
 #X obj 654 776 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 784 @span @history @freeze @ttl, f 27;
-#X text 860 784 , f 27;
 #X text 1066 784 10 \, 1024 \, 0 \, 0, f 24;
 #X obj 654 826 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 834 @min @max @rhomax, f 27;

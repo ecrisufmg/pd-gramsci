@@ -70,11 +70,9 @@
 #X text 320 434 what it does, f 42;
 #X obj 30 458 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
 #X text 30 466 record / bang / 1, f 15;
-#X text 150 466 , f 22;
 #X text 320 466 starts a new file, f 42;
 #X obj 30 508 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 516 stop / 0, f 15;
-#X text 150 516 , f 22;
 #X text 320 516 stops and closes the file, f 42;
 #X obj 30 540 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 548 adc, f 15;
@@ -118,7 +116,6 @@
 #X text 320 980 ring buffer between audio and disk in stream mode (4), f 42;
 #X obj 30 1022 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1030 info, f 15;
-#X text 150 1030 , f 22;
 #X text 320 1030 reports how many channels would be recorded, f 42;
 #X obj 30 1072 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 652 48 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label arguments and attributes @labelsize 12 @padding 8;

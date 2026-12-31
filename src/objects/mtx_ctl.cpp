@@ -11,7 +11,7 @@
  *      * matrix [rows cols vals...] (set or get)
  *      * get <row> <col>
  *      * mtxdump 0|1 (continuous matrix dump on change)
- *      * setrows, setcols, setsize, setcellsize, setnewargs
+ *      * setrows, setcols, setsize, setcellsize (square cells), cellw, cellh, setnewargs
  *  - Individual cell, row, and column colors for lit and empty cells (e.g. rainbow / Wiphala grids)
  *  - Themes (gr_theme.h): @theme, [theme name(, and [; gramsci-theme name( for every matrix at once
  *  - Interactive click and drag: paint/toggle cells with immediate "changed <row> <col> <val>"
@@ -34,7 +34,7 @@ public:
     static constexpr bool hasLoadbang() { return true; }
     int num_rows = 3;
     int num_cols = 4;
-    float cell_size = 13.0f;
+    float cell_w = 13.0f, cell_h = 13.0f;     // equal unless the box was resized or @cellw/@cellh were given
     float cell_gap = 2.0f;
     float cell_radius = 2.0f;
     bool mtx_dump = false;
@@ -56,6 +56,7 @@ public:
     float drag_paint_val = 1.0f;
 
     static constexpr int kMaxSide = 256;
+    static constexpr float kMinCell = 2.0f, kMaxCell = 1000.0f;
 
     // A theme sets the general colors; colors given to cells, rows and columns stay
     void onTheme(const gramsci::theme::Theme& t) {
@@ -99,10 +100,12 @@ public:
         }
 
         if (parser.positionalCount() >= 3 && !parser.positional()[2].is_symbol) {
-            cell_size = std::max(4.0f, parser.positional()[2].f);
+            cell_w = std::max(4.0f, parser.positional()[2].f);
         } else {
-            cell_size = std::max(4.0f, parser.getFloat("cellsize size", 13.0f));
+            cell_w = std::max(4.0f, parser.getFloat("cellsize size", 13.0f));
         }
+        cell_h = std::clamp(parser.getFloat("cellh", cell_w), kMinCell, kMaxCell);
+        cell_w = std::clamp(parser.getFloat("cellw", cell_w), kMinCell, kMaxCell);
 
         cell_gap = parser.getFloat("gap", 2.0f);
         cell_radius = parser.getFloat("radius rad", 2.0f);
@@ -142,8 +145,8 @@ public:
 
     void updateSizeFromCells() {
         float pad = 2.0f;
-        float total_w = pad * 2.0f + static_cast<float>(num_cols) * cell_size + static_cast<float>(num_cols - 1) * cell_gap;
-        float total_h = pad * 2.0f + static_cast<float>(num_rows) * cell_size + static_cast<float>(num_rows - 1) * cell_gap;
+        float total_w = pad * 2.0f + static_cast<float>(num_cols) * cell_w + static_cast<float>(num_cols - 1) * cell_gap;
+        float total_h = pad * 2.0f + static_cast<float>(num_rows) * cell_h + static_cast<float>(num_rows - 1) * cell_gap;
         setResizable(true, 16, 16, false);
         setSize(total_w, total_h);
     }
@@ -154,9 +157,8 @@ public:
         float pad = 2.0f;
         float avail_w = w - pad * 2.0f - static_cast<float>(num_cols - 1) * cell_gap;
         float avail_h = h - pad * 2.0f - static_cast<float>(num_rows - 1) * cell_gap;
-        float cs_x = std::max(2.0f, avail_w / static_cast<float>(num_cols));
-        float cs_y = std::max(2.0f, avail_h / static_cast<float>(num_rows));
-        cell_size = std::min(cs_x, cs_y);
+        cell_w = std::max(kMinCell, avail_w / static_cast<float>(num_cols));     // each side fills the box
+        cell_h = std::max(kMinCell, avail_h / static_cast<float>(num_rows));
         repaint(gramsci::LAYER_MAIN);
     }
 
@@ -166,14 +168,14 @@ public:
         float rel_y = y - pad;
         if (rel_x < 0.0f || rel_y < 0.0f) return false;
 
-        float stride = cell_size + cell_gap;
-        int c = static_cast<int>(rel_x / stride);
-        int r = static_cast<int>(rel_y / stride);
+        const float stride_x = cell_w + cell_gap, stride_y = cell_h + cell_gap;
+        int c = static_cast<int>(rel_x / stride_x);
+        int r = static_cast<int>(rel_y / stride_y);
 
         if (r >= 0 && r < num_rows && c >= 0 && c < num_cols) {
-            float in_cell_x = rel_x - static_cast<float>(c) * stride;
-            float in_cell_y = rel_y - static_cast<float>(r) * stride;
-            if (in_cell_x <= cell_size && in_cell_y <= cell_size) {
+            float in_cell_x = rel_x - static_cast<float>(c) * stride_x;
+            float in_cell_y = rel_y - static_cast<float>(r) * stride_y;
+            if (in_cell_x <= cell_w && in_cell_y <= cell_h) {
                 out_r = r;
                 out_c = c;
                 return true;
@@ -274,12 +276,12 @@ public:
 
         // Draw cells
         float pad = 2.0f;
-        float stride = cell_size + cell_gap;
+        const float stride_x = cell_w + cell_gap, stride_y = cell_h + cell_gap;
 
         for (int r = 0; r < num_rows; ++r) {
-            float y = pad + static_cast<float>(r) * stride;
+            float y = pad + static_cast<float>(r) * stride_y;
             for (int c = 0; c < num_cols; ++c) {
-                float x = pad + static_cast<float>(c) * stride;
+                float x = pad + static_cast<float>(c) * stride_x;
                 float val = grid[static_cast<size_t>(r)][static_cast<size_t>(c)];
 
                 // empty color, blended towards the lit color for values between 0 and 1
@@ -289,11 +291,11 @@ public:
                     color = val < 1.0f ? gramsci::Color::lerp(color, lit, val) : lit;
                 }
                 g.setColor(color);
-                g.fillRoundedRect(x, y, cell_size, cell_size, cell_radius);
+                g.fillRoundedRect(x, y, cell_w, cell_h, cell_radius);
 
                 // Cell outline border
                 g.setColor(c_border);
-                g.strokeRoundedRect(x, y, cell_size, cell_size, cell_radius, 1.0f);
+                g.strokeRoundedRect(x, y, cell_w, cell_h, cell_radius, 1.0f);
             }
         }
     }
@@ -426,10 +428,16 @@ public:
         else if (sel == "setcols") setDimensions(num_rows, static_cast<int>(v));
         else if (sel == "setsize" && argc >= 2) setDimensions(static_cast<int>(v), static_cast<int>(atom_getfloat(&argv[1])));
         else if (sel == "setcellsize") {
-            cell_size = std::clamp(v, 3.0f, 200.0f);
+            cell_w = cell_h = std::clamp(v, 3.0f, 200.0f);
+            updateSizeFromCells();
+        } else if (sel == "cellw") {
+            cell_w = std::clamp(v, kMinCell, kMaxCell);
+            updateSizeFromCells();
+        } else if (sel == "cellh") {
+            cell_h = std::clamp(v, kMinCell, kMaxCell);
             updateSizeFromCells();
         } else if (sel == "setnewargs" && argc >= 3) {
-            cell_size = std::clamp(atom_getfloat(&argv[2]), 3.0f, 200.0f);
+            cell_w = cell_h = std::clamp(atom_getfloat(&argv[2]), 3.0f, 200.0f);
             setDimensions(static_cast<int>(v), static_cast<int>(atom_getfloat(&argv[1])));
             updateSizeFromCells();
         } else if (sel == "gap") {
@@ -507,7 +515,8 @@ public:
         b.addBool("Send matrix on change", "mtxdump", mtx_dump);
 
         b.section("Cells");
-        b.addFloat("Cell size", "setcellsize", cell_size, 3.0f, 200.0f);
+        b.addFloat("Cell width", "cellw", cell_w, kMinCell, kMaxCell);
+        b.addFloat("Cell height", "cellh", cell_h, kMinCell, kMaxCell);
         b.addFloat("Gap", "gap", cell_gap, 0.0f, 50.0f);
         b.addFloat("Corner radius", "radius", cell_radius, 0.0f, 100.0f);
 

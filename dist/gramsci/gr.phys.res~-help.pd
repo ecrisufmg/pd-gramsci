@@ -131,7 +131,6 @@
 #X text 320 704 output gain (default 0.8), f 42;
 #X obj 30 728 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 736 clear, f 15;
-#X text 150 736 , f 22;
 #X text 320 736 clears delay lines and modal filters, f 42;
 #X obj 30 760 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 652 48 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label arguments and attributes @labelsize 12 @padding 8;

@@ -560,6 +560,9 @@ int main(int argc, char** argv) {
     void* base = mmap(nullptr, GRAMSCI_WEBVIEW_SHM_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     close(fd);
     if (base == MAP_FAILED) { std::perror("mmap"); return 1; }
+    // Mapped on both sides: the name is no longer needed. Removed here because Pd may quit before the first
+    // picture arrives. Only the names gr.webview makes: a tool that runs the helper alone may still open its file.
+    if (std::strstr(argv[3], "/gramsci_wv_")) unlink(argv[3]);
     gShm = static_cast<WebViewShmHeader*>(base);
     gRingOut = webviewShmAudio(base, 0);
     gRingIn = webviewShmAudio(base, 1);

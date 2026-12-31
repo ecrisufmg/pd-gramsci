@@ -980,8 +980,11 @@ private:
         self->repaint(gramsci::LAYER_MAIN);
         const double period = 1000.0 / (self->data_fps > 0.0f ? self->data_fps : 10.0f);
         // the next tick is scheduled before the output, so that a message fed back by the patch prevails
-        clock_delay(self->run_clock, 1000.0 / static_cast<double>(self->guiFps()));
-        if (wrapped || clock_gettimesince(self->last_emit_t) >= period - 0.5) {
+        // (it falls on the next output even when @datafps is faster than the redraws)
+        const double since = clock_gettimesince(self->last_emit_t);
+        const bool due = wrapped || since >= period - 0.5;
+        clock_delay(self->run_clock, std::min(1000.0 / static_cast<double>(self->guiFps()), due ? period : period - since));
+        if (due) {
             self->last_emit_t = clock_getlogicaltime();
             self->emitPosition();
         }

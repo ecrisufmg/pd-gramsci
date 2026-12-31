@@ -256,7 +256,6 @@
 #X text 298 942 the full message of [gr.osc.receive] outlet 1, f 45;
 #X obj 30 984 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 992 item \, items \, count \, sent, f 15;
-#X text 148 992 , f 19;
 #X text 298 992 the other answers of a connected receive: ignored, f 45;
 #X obj 30 1034 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1042 port \, udp, f 15;
@@ -264,11 +263,9 @@
 #X text 298 1042 listens by itself on port n \; 0 only the inlet, f 45;
 #X obj 30 1084 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1092 state, f 15;
-#X text 148 1092 , f 19;
 #X text 298 1092 reports state \, one slot line per slot (and error), f 45;
 #X obj 30 1134 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1142 clear, f 15;
-#X text 148 1142 , f 19;
 #X text 298 1142 forgets the last values and counters \; keeps the addresses, f 45;
 #X obj 30 1184 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1192 dark, f 15;

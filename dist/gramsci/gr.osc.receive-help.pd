@@ -363,15 +363,12 @@
 #X text 298 516 switches the object on (no argument = 1), f 45;
 #X obj 30 540 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 548 off, f 15;
-#X text 148 548 , f 19;
 #X text 298 548 switches it off, f 45;
 #X obj 30 572 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 580 toggle, f 15;
-#X text 148 580 , f 19;
 #X text 298 580 flips on and off, f 45;
 #X obj 30 604 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 612 edit, f 15;
-#X text 148 612 , f 19;
 #X text 298 612 starts typing the port \, as a click on the box does, f 45;
 #X obj 30 654 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 662 port, f 15;
@@ -400,7 +397,6 @@
 #X text 298 920 the filter follows the address selected in the monitor or in a picker, f 45;
 #X obj 30 962 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 970 pick, f 15;
-#X text 148 970 , f 19;
 #X text 298 970 opens the list of addresses on the object, f 45;
 #X obj 30 994 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1002 rate, f 15;
@@ -417,11 +413,9 @@
 #X text 298 1146 what it does, f 45;
 #X obj 30 1170 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
 #X text 30 1178 state, f 15;
-#X text 148 1178 , f 19;
 #X text 298 1178 reports state and count (and error) at outlet 1, f 45;
 #X obj 30 1220 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1228 list, f 15;
-#X text 148 1228 , f 19;
 #X text 298 1228 reports every address seen: items <n> \, then item ..., f 45;
 #X obj 30 1270 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1278 reply, f 15;
@@ -429,7 +423,6 @@
 #X text 298 1278 sends back to the last sender (see the reply tab), f 45;
 #X obj 30 1320 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1328 clear, f 15;
-#X text 148 1328 , f 19;
 #X text 298 1328 forgets the last message and zeroes the counters, f 45;
 #X obj 30 1370 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1378 dark, f 15;

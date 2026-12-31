@@ -806,15 +806,12 @@
 #X text 350 1404 back to the state at creation (or of the last snapshot) \; bodies: keep the forces, f 37;
 #X obj 30 1464 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1472 snapshot, f 19;
-#X text 180 1472 , f 22;
 #X text 350 1472 the current state becomes the one reset returns to, f 37;
 #X obj 30 1514 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1522 freeze, f 19;
-#X text 180 1522 , f 22;
 #X text 350 1522 stops every body (velocity 0), f 37;
 #X obj 30 1546 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1554 dump / energy, f 19;
-#X text 180 1554 , f 22;
 #X text 350 1554 reports count \, every body and the energy / only the energy (outlet 2), f 37;
 #X obj 30 1596 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 28 1618 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label messages: bodies @labelsize 12 @padding 8;

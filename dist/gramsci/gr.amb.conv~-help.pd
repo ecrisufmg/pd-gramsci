@@ -159,7 +159,6 @@
 #X text 964 128 the formats \, e.g. [gr.amb.conv~ ambix fuma], f 39;
 #X obj 654 170 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 178 details, f 18;
-#X text 794 178 , f 22;
 #X text 964 178 @in @out <fmt>  @ord <auto|0..8>  @use <all|0..8>  @weights <none|maxre|inphase>  @gain <lin>  @ramp <ms>, f 39;
 #X obj 654 256 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 264 @presetname, f 18;
@@ -176,7 +175,6 @@
 #X text 964 372 files and plug-ins in FuMa (first generation B-format) or N3D, f 39;
 #X obj 654 450 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 458 details, f 18;
-#X text 794 458 , f 22;
 #X text 964 458 FuMa has W scaled by 1/sqrt(2) and the channel order W X Y Z R S T U V K L M N O P Q \; it exists only up to order 3 \, so a larger bus is cut to 16 channels when the output is fuma. MaxN here means ACN order with the MaxN normalization of FuMa, f 39;
 #X obj 654 590 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 598 Truncating, f 18;

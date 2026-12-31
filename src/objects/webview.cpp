@@ -1171,6 +1171,17 @@ private:
                 sendHostCommand(cmd);
             }
         }
+        // Pd Vanilla: the page follows the zoom of the patch window (SIZE alone gives one pixel per unit)
+        if (!gramsci::isRunningInPlugData()) {
+            const int tw = std::min(pictureWidth(), static_cast<int>(GRAMSCI_WEBVIEW_MAX_W));
+            const int th = std::min(pictureHeight(), static_cast<int>(GRAMSCI_WEBVIEW_MAX_H));
+            if (tw != (outW_ ? outW_ : width()) || th != (outH_ ? outH_ : height())) {
+                outW_ = tw; outH_ = th;
+                char cmd[64];
+                std::snprintf(cmd, sizeof(cmd), "OUT %d %d", tw, th);
+                sendHostCommand(cmd);
+            }
+        }
         if (seq == lastSeenSeq_ && resend_ <= 0) return;
         const int fw = static_cast<int>(shm_->width);
         const int fh = static_cast<int>(shm_->height);

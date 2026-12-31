@@ -602,6 +602,7 @@ inline bool isColorValue(int argc, const t_atom* argv) {
 
 } // namespace gramsci
 
+#include "gr_connections.h"
 #include "gr_theme.h"
 #include "gr_inter_widths.h"
 #include "gr_easing.h"
@@ -1839,8 +1840,9 @@ inline void ensurePlugDataBridgeLoaded(t_canvas* cnv) {
 
 class Graphics {
 public:
-    Graphics(RasterSurface* surface, void* pdObj, int layer, PlugDataDrawCallback pdCallback)
-        : surface_(surface), pd_obj_(pdObj), layer_(layer), pd_cb_(pdCallback) {
+    // baseScale: pixels of the surface per unit of the object (a zoomed patch window)
+    Graphics(RasterSurface* surface, void* pdObj, int layer, PlugDataDrawCallback pdCallback, float baseScale = 1.0f)
+        : surface_(surface), pd_obj_(pdObj), layer_(layer), pd_cb_(pdCallback), base_scale_(baseScale) {
         resetTransform();
     }
 
@@ -2328,10 +2330,19 @@ public:
     // Composites a ready RGBA image (straight alpha, w*h*4 bytes, top row first) with its top-left corner at
     // (x, y), honouring translate(). Only available where we rasterize ourselves (Pd Vanilla); returns false
     // otherwise (PlugData has no image command: use plugdata_gpu.hpp or draw with primitives).
-    bool blitRGBA(const uint8_t* rgba, int w, int h, float x, float y) {
+    // The image is in units of the object and follows the scale; devicePixels: it was already made at the
+    // resolution of the surface.
+    bool blitRGBA(const uint8_t* rgba, int w, int h, float x, float y, bool devicePixels = false) {
         if (pd_cb_ || !surface_ || !rgba || w <= 0 || h <= 0) return false;
+        float right = x + static_cast<float>(w), bottom = y + static_cast<float>(h);
         transformPoint(x, y);
+        transformPoint(right, bottom);
         const int x0 = static_cast<int>(std::round(x)), y0 = static_cast<int>(std::round(y));
+        const int dw = static_cast<int>(std::round(right)) - x0, dh = static_cast<int>(std::round(bottom)) - y0;
+        if (!devicePixels && (dw != w || dh != h)) {
+            blitScaled(rgba, w, h, x0, y0, dw, dh);
+            return true;
+        }
         for (int j = 0; j < h; ++j) {
             const uint8_t* row = rgba + static_cast<size_t>(j) * static_cast<size_t>(w) * 4u;
             for (int i = 0; i < w; ++i) {
@@ -2370,11 +2381,42 @@ public:
             pd_cb_(pd_obj_, layer_, gensym("lua_reset_transform"), 0, nullptr);
         } else {
             tx_ = 0.0f; ty_ = 0.0f;
-            sx_ = 1.0f; sy_ = 1.0f;
+            sx_ = base_scale_; sy_ = base_scale_;
         }
     }
 
 private:
+    // bilinear; premultiplied while mixing, so that transparent pixels lend no color
+    void blitScaled(const uint8_t* rgba, int w, int h, int x0, int y0, int dw, int dh) {
+        for (int j = 0; j < dh; ++j) {
+            const float v = std::clamp((static_cast<float>(j) + 0.5f) * static_cast<float>(h) / static_cast<float>(dh) - 0.5f,
+                                       0.0f, static_cast<float>(h - 1));
+            const int v0 = static_cast<int>(v), v1 = std::min(v0 + 1, h - 1);
+            const float fv = v - static_cast<float>(v0);
+            for (int i = 0; i < dw; ++i) {
+                const float u = std::clamp((static_cast<float>(i) + 0.5f) * static_cast<float>(w) / static_cast<float>(dw) - 0.5f,
+                                           0.0f, static_cast<float>(w - 1));
+                const int u0 = static_cast<int>(u), u1 = std::min(u0 + 1, w - 1);
+                const float fu = u - static_cast<float>(u0);
+                float sum[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+                auto add = [&](int px, int py, float weight) {
+                    const uint8_t* p = rgba + (static_cast<size_t>(py) * static_cast<size_t>(w) + static_cast<size_t>(px)) * 4u;
+                    const float a = weight * static_cast<float>(p[3]);
+                    for (int k = 0; k < 3; ++k) sum[k] += a * static_cast<float>(p[k]);
+                    sum[3] += a;
+                };
+                add(u0, v0, (1.0f - fu) * (1.0f - fv));
+                add(u1, v0, fu * (1.0f - fv));
+                add(u0, v1, (1.0f - fu) * fv);
+                add(u1, v1, fu * fv);
+                if (sum[3] < 0.5f) continue;
+                auto channel = [&](int k) { return static_cast<uint8_t>(std::min(255.0f, sum[k] / sum[3] + 0.5f)); };
+                surface_->blendPixel(x0 + i, y0 + j,
+                                     Color(channel(0), channel(1), channel(2), static_cast<uint8_t>(std::min(255.0f, sum[3] + 0.5f))), 1.0f);
+            }
+        }
+    }
+
     bool exact_text_ = false;
     RasterSurface* surface_ = nullptr;
     void* pd_obj_ = nullptr;
@@ -2382,6 +2424,7 @@ private:
     PlugDataDrawCallback pd_cb_ = nullptr;
     Color current_color_{0, 0, 0, 255};
     float tx_ = 0.0f, ty_ = 0.0f, sx_ = 1.0f, sy_ = 1.0f;
+    float base_scale_ = 1.0f;
 
     void transformPoint(float& x, float& y) const {
         x = x * sx_ + tx_;
@@ -2450,6 +2493,8 @@ public:
 #endif
         for (auto* p : proxies_) pd_free(&p->pd);
         for (auto& e : extras_) { pd_unbind(&e.first->pd, e.second); pd_free(&e.first->pd); }
+        if (native_props_clock_) clock_free(native_props_clock_);
+        if (recreate_clock_) clock_free(recreate_clock_);
         if (render_clock_) clock_free(render_clock_);
         if (refine_clock_) clock_free(refine_clock_);
         releaseStateSymbol(this);
@@ -2472,6 +2517,28 @@ public:
     // --- Public API for Derived classes (p5.js / openFrameworks style) ---
 
     // size of the object itself; the box of the patch is larger when there is a caption
+    // --- Zoom of the patch window (Pd Vanilla) ---
+    // Up to Pd 0.56 a zoomed window doubles the coordinates Pd itself works with (glist_getzoom() is 1 or 2).
+    // From 0.57 on the interface scales the canvas alone, by any factor, and glist_getzoom() is always 1; the
+    // interface tells the object its factor (gramsciPhotoInitTk). Neither scales images: the picture is drawn
+    // at the product of both. Everything the object draws and receives stays in its own units.
+    static int hostZoom(t_glist* gl) {
+        return gl && !isRunningInPlugData() ? std::max(1, glist_getzoom(gl)) : 1;
+    }
+
+    // Pixels of the picture per unit of the object. Limited for very large pictures (memory of Pd and Tk).
+    float pictureScale() const {
+        constexpr float kMaxPixels = 24.0e6f;
+        const float area = static_cast<float>(std::max(1, hdr.gfx.width)) * static_cast<float>(std::max(1, hdr.gfx.height));
+        return std::min(static_cast<float>(host_zoom_.load(std::memory_order_relaxed)) * view_zoom_.load(std::memory_order_relaxed),
+                        std::max(1.0f, std::sqrt(kMaxPixels / area)));
+    }
+    static int scaled(int size, float scale) { return std::max(1, static_cast<int>(std::lround(static_cast<float>(size) * scale))); }
+    // size in pixels of the object's own area, for objects that make the picture themselves
+    int pictureWidth() const { return scaled(width(), pictureScale()); }
+    int pictureHeight() const { return scaled(height(), pictureScale()); }
+    float viewZoom() const { return view_zoom_.load(std::memory_order_relaxed); }
+
     int width() const { return hdr.gfx.width - cap_l_ - cap_r_; }
     int height() const { return hdr.gfx.height - cap_t_ - cap_b_; }
 
@@ -2613,6 +2680,12 @@ public:
         if (iw == width() && ih == height()) return;
         applyBoxSize(iw, ih);
     }
+    void configurePhotoSize() {
+        const float s = pictureScale();
+        pdgui_vmess(nullptr, "rriri", photo_name_, "configure -width", scaled(hdr.gfx.width, s),
+                    "-height", scaled(hdr.gfx.height, s));
+    }
+
     void applyBoxSize(int iw, int ih) {
         if (cap_min_w_) cap_r_ = std::max(0, cap_min_w_ - iw);
         hdr.gfx.width = iw + cap_l_ + cap_r_;
@@ -2629,12 +2702,14 @@ public:
             t_canvas* cnv = glist_getcanvas(hdr.canvas);
             int x1 = text_xpix(&hdr.pd, hdr.canvas);
             int y1 = text_ypix(&hdr.pd, hdr.canvas);
-            int x2 = x1 + bw;
-            int y2 = y1 + bh;
-            pdgui_vmess(nullptr, "rriri", photo_name_, "configure -width", bw, "-height", bh);
+            const int hz = hostZoom(hdr.canvas);
+            host_zoom_.store(hz);
+            int x2 = x1 + bw * hz;
+            int y2 = y1 + bh * hz;
+            configurePhotoSize();
             pdgui_vmess(nullptr, "crs iiii", cnv, "coords", border_tag_, x1, y1, x2, y2);
             if (resizable_) {
-                const int gs = gripSize();
+                const int gs = gripSize() * hz;
                 pdgui_vmess(nullptr, "crs iiiiiiii", cnv, "coords", grip_tag_,
                             x2 - gs, y2 - gs, x2, y2 - gs, x2, y2, x2 - gs, y2);
             }
@@ -3260,6 +3335,7 @@ public:
     void mouseMoved(float, float, int) {}
     void onResized(int, int) {}
     void onVis(bool) {}
+    void onZoomChanged() {}      // Pd Vanilla: the zoom of the window changed
     void onFileDrop(const std::vector<std::string>&) {} // see acceptFileDrops()
     void onGuiFlushed() {}
     void onBang(int) {}
@@ -3312,7 +3388,10 @@ public:
         std::string title = std::string(pd_class_ ? class_getname(pd_class_) : "gramsci") + " properties";
         if (isPlugDataBackend()) {
 #ifdef GR_PROPS_NATIVE
+            if (!native_props_clock_)
+                native_props_clock_ = clock_new(this, reinterpret_cast<t_method>(&Object::onNativePropsTick));
             gr_props::open(this, title.c_str(), spec.c_str(), &Object::nativePropsCb);
+            clock_delay(native_props_clock_, 30.0);
 #endif
             return;   // PlugData does not run Tcl
         }
@@ -3361,7 +3440,7 @@ public:
         return true;
     }
 
-    // Pd Vanilla: publishes an opaque BGRA picture (w*h*4, top row first) of the object's size through its
+    // Pd Vanilla: publishes an opaque BGRA picture (w*h*4, top row first), pictureWidth() x pictureHeight(), through its
     // photo image, bypassing the rasterizer (PPM, no compression). Any thread; call
     // pollExternalFrameOnMainThread() from Pd's thread afterwards.
     bool writeFramePPM(const uint8_t* bgra, int w, int h) {
@@ -3539,8 +3618,9 @@ public:
                 }
                 if (mask == 0) continue;
 
-                int w = hdr.gfx.width;
-                int h = hdr.gfx.height;
+                const float zoom = pictureScale();
+                const int w = scaled(hdr.gfx.width, zoom);
+                const int h = scaled(hdr.gfx.height, zoom);
                 if (bgSurface.width() != w || bgSurface.height() != h) {
                     bgSurface.resize(w, h);
                     mainSurface.resize(w, h);
@@ -3551,7 +3631,7 @@ public:
                 const bool lockBg = static_cast<Derived*>(this)->backgroundNeedsLock();
                 auto paintLayer = [&]() {
                     bgSurface.clearTransparent();
-                    Graphics gBg(&bgSurface, this, 0, nullptr);
+                    Graphics gBg(&bgSurface, this, 0, nullptr, zoom);
                     Object::paintBackground(gBg);
                 };
                 if ((mask & LAYER_BACKGROUND) && !lockBg) paintLayer();
@@ -3560,12 +3640,12 @@ public:
                     StateLock stateLock(state_mutex_);
                     if ((mask & LAYER_BACKGROUND) && lockBg) paintLayer();
                     mainSurface.clearTransparent();
-                    Graphics gMain(&mainSurface, this, 1, nullptr);
+                    Graphics gMain(&mainSurface, this, 1, nullptr, zoom);
                     Object::paintMain(gMain);
                     if (ov_active_.load()) {
-                        ovSurface.resize(ov_w_.load(), ov_h_.load());
+                        ovSurface.resize(scaled(ov_w_.load(), zoom), scaled(ov_h_.load(), zoom));
                         ovSurface.clearTransparent();
-                        Graphics gOv(&ovSurface, this, 2, nullptr);
+                        Graphics gOv(&ovSurface, this, 2, nullptr, zoom);
                         static_cast<Derived*>(this)->drawOverlay(gOv);
                     }
                 }
@@ -3587,12 +3667,14 @@ public:
     }
 
     void stopRenderWorker() {
-        if (worker_running_.exchange(false, std::memory_order_acq_rel)) {
-            worker_cv_.notify_all();
-            if (worker_thread_.joinable()) {
-                worker_thread_.join();
-            }
+        {
+            // Under the mutex the worker waits with: otherwise the flag can change between its test of the
+            // condition and its sleep, the notification is lost and join() never returns
+            std::lock_guard<std::mutex> lk(worker_cv_mutex_);
+            if (!worker_running_.exchange(false, std::memory_order_acq_rel)) return;
         }
+        worker_cv_.notify_all();
+        if (worker_thread_.joinable()) worker_thread_.join();
     }
 
     void triggerImmediateOrAsyncRender(uint32_t mask) {
@@ -3700,8 +3782,8 @@ public:
             const char* f = ov_png_[slot].c_str();
             if (FILE* fp = std::fopen(f, "rb")) std::fclose(fp);
             else { repaint(LAYER_MAIN); return; } // overlay frame not rendered yet
-            int x = text_xpix(&hdr.pd, glist) + ov_x_.load();
-            int y = text_ypix(&hdr.pd, glist) + ov_y_.load();
+            int x = text_xpix(&hdr.pd, glist) + ov_x_.load() * hostZoom(glist);
+            int y = text_ypix(&hdr.pd, glist) + ov_y_.load() * hostZoom(glist);
             if (!ov_created_) {
                 pdgui_vmess("image create photo", "r rs", ov_photo_, "-file", f);
                 const char* tags[] = {object_tag_, ov_tag_};
@@ -3848,24 +3930,44 @@ public:
         return true;
     }
 
-    // text_setto restores the connections from the canvas e_connectbuf, which the canvas only fills when
-    // an object is selected. `arguments` may come with the object unselected, so fill it here with the
-    // connections that touch this object before recreating it.
-    static void prepareReconnect(t_canvas* cnv, t_gobj* y) {
-        if (!cnv || !cnv->gl_editor) return;
-        t_binbuf* b = cnv->gl_editor->e_connectbuf;
-        if (!b) return;
-        binbuf_clear(b);
-        t_linetraverser t;
-        linetraverser_start(&t, cnv);
-        while (t_outconnect* oc = linetraverser_next(&t)) {
-            (void)oc;
-            const int s1 = (&t.tr_ob->ob_g == y) ? 1 : 0;
-            const int s2 = (&t.tr_ob2->ob_g == y) ? 1 : 0;
-            if (s1 != s2)
-                binbuf_addv(b, "ssiiii;", gensym("#X"), gensym("connect"),
-                            glist_getindex(cnv, &t.tr_ob->ob_g), t.tr_outno,
-                            glist_getindex(cnv, &t.tr_ob2->ob_g), t.tr_inno);
+    // Gives the box a new text, which recreates the object (`o` is freed), and connects it again.
+    // text_setto() would restore the connections written in e_connectbuf, by the numbers of the boxes: but they
+    // change, as the new box goes to the end of the list. So the connections are kept here, by the other box.
+    static void recreate(t_glist* gl, t_text* o, const std::string& text) {
+        struct Link { t_gobj* from; int outlet; t_gobj* to; int inlet; };      // nullptr: the recreated box
+        std::vector<Link> links;
+        {
+            t_gobj* me = &o->te_g;
+            Connections connections(gl);
+            while (const t_linetraverser* t = connections.next()) {
+                t_gobj *from = &t->tr_ob->ob_g, *to = &t->tr_ob2->ob_g;
+                if (from == me || to == me)
+                    links.push_back({from == me ? nullptr : from, t->tr_outno, to == me ? nullptr : to, t->tr_inno});
+            }
+        }
+        std::set<t_gobj*> others;
+        for (t_gobj* g = gl->gl_list; g; g = g->g_next)
+            if (g != &o->te_g) others.insert(g);
+
+        // text_setto() needs the editor, which a canvas without a window does not have
+        t_canvas* window = glist_getcanvas(gl);
+        const bool borrowed = !window->gl_editor;
+        if (borrowed) canvas_create_editor(window);
+        if (window->gl_editor && window->gl_editor->e_connectbuf) binbuf_clear(window->gl_editor->e_connectbuf);
+        text_setto(o, gl, text.c_str(), static_cast<int>(text.size()));
+        if (borrowed) canvas_destroy_editor(window);
+
+        t_gobj* made = nullptr;
+        for (t_gobj* g = gl->gl_list; g; g = g->g_next)
+            if (!others.count(g)) made = g;
+        if (!made) return;
+        for (const Link& l : links) {
+            t_atom at[4];
+            SETFLOAT(&at[0], static_cast<t_float>(glist_getindex(gl, l.from ? l.from : made)));
+            SETFLOAT(&at[1], static_cast<t_float>(l.outlet));
+            SETFLOAT(&at[2], static_cast<t_float>(glist_getindex(gl, l.to ? l.to : made)));
+            SETFLOAT(&at[3], static_cast<t_float>(l.inlet));
+            pd_typedmess(&gl->gl_pd, gensym("connect"), 4, at);
         }
     }
 
@@ -3928,11 +4030,12 @@ public:
         int y1 = text_ypix(&self->hdr.pd, glist);
         *xp1 = x1;
         *yp1 = y1;
-        *xp2 = x1 + self->hdr.gfx.width;
-        *yp2 = y1 + self->hdr.gfx.height;
+        const int hz = hostZoom(glist);
+        *xp2 = x1 + self->hdr.gfx.width * hz;
+        *yp2 = y1 + self->hdr.gfx.height * hz;
         if (self->hit_handle_ > 0 && !self->isPlugDataBackend()) {
-            *xp2 = x1 + std::min(self->hit_handle_, self->hdr.gfx.width);
-            *yp2 = y1 + std::min(self->hit_handle_, self->hdr.gfx.height);
+            *xp2 = x1 + std::min(self->hit_handle_, self->hdr.gfx.width) * hz;
+            *yp2 = y1 + std::min(self->hit_handle_, self->hdr.gfx.height) * hz;
         }
     }
 
@@ -3947,11 +4050,12 @@ public:
         self->hdr.pd.te_ypix += dy;
         if (!isRunningInPlugData() && glist_isvisible(glist)) {
             t_canvas* cnv = glist_getcanvas(glist);
-            pdgui_vmess(nullptr, "crs ii", cnv, "move", self->object_tag_, dx, dy);
+            const int hz = hostZoom(glist);
+            pdgui_vmess(nullptr, "crs ii", cnv, "move", self->object_tag_, dx * hz, dy * hz);
             int x1 = text_xpix(&self->hdr.pd, glist);
             int y1 = text_ypix(&self->hdr.pd, glist);
             glist_drawiofor(glist, &self->hdr.pd, 0, self->object_tag_,
-                            x1, y1, x1 + self->hdr.gfx.width, y1 + self->hdr.gfx.height);
+                            x1, y1, x1 + self->hdr.gfx.width * hz, y1 + self->hdr.gfx.height * hz);
         }
         canvas_fixlinesfor(glist, reinterpret_cast<t_text*>(self));
     }
@@ -3998,8 +4102,9 @@ public:
 
     // Render synchronously to PNG slot (used once at initial widgetVis so the object appears immediately)
     void renderInitialFrameSync() {
-        int w = hdr.gfx.width;
-        int h = hdr.gfx.height;
+        const float zoom = pictureScale();
+        const int w = scaled(hdr.gfx.width, zoom);
+        const int h = scaled(hdr.gfx.height, zoom);
         RasterSurface bgSurface(w, h);
         RasterSurface mainSurface(w, h);
         prepareLayers(LAYER_ALL);
@@ -4008,11 +4113,11 @@ public:
         {
             StateLock stateLock(state_mutex_);
             bgSurface.clearTransparent();
-            Graphics gBg(&bgSurface, this, 0, nullptr);
+            Graphics gBg(&bgSurface, this, 0, nullptr, zoom);
             paintBackground(gBg);
 
             mainSurface.clearTransparent();
-            Graphics gMain(&mainSurface, this, 1, nullptr);
+            Graphics gMain(&mainSurface, this, 1, nullptr, zoom);
             paintMain(gMain);
         }
         bgSurface.compositeOver(mainSurface);
@@ -4051,8 +4156,10 @@ public:
             }
             int x1 = text_xpix(&self->hdr.pd, glist);
             int y1 = text_ypix(&self->hdr.pd, glist);
-            int x2 = x1 + self->hdr.gfx.width;
-            int y2 = y1 + self->hdr.gfx.height;
+            const int hz = hostZoom(glist);
+            self->host_zoom_.store(hz);
+            int x2 = x1 + self->hdr.gfx.width * hz;
+            int y2 = y1 + self->hdr.gfx.height * hz;
 
             // Render initial PNG frame so image create photo can load it immediately
             self->renderInitialFrameSync();
@@ -4062,15 +4169,16 @@ public:
             pdgui_vmess("image create photo", "r rs ri ri",
                         self->photo_name_,
                         "-file", self->png_paths_[slot].c_str(),
-                        "-width", self->hdr.gfx.width,
-                        "-height", self->hdr.gfx.height);
+                        "-width", scaled(self->hdr.gfx.width, self->pictureScale()),
+                        "-height", scaled(self->hdr.gfx.height, self->pictureScale()));
 
             char dropTag[80];   // "gramsci_dnd_X" <-> bind name "__gramsci_X"
             std::snprintf(dropTag, sizeof dropTag, "gramsci_dnd%s", self->bind_name_ + std::strlen("__gramsci"));
-            const char* imgTags[] = {self->object_tag_, self->image_tag_, dropTag};
+            const char* imgTags[] = {self->object_tag_, self->image_tag_, "gramsci_picture", dropTag};
             pdgui_vmess(nullptr, "crr ii rs rr rS", cnv, "create", "image",
                         x1, y1, "-anchor", "nw", "-image", self->photo_name_, "-tags",
-                        self->accepts_drops_ ? 3 : 2, imgTags);
+                        self->accepts_drops_ ? 4 : 3, imgTags);
+            pdgui_vmess("gramsci_zoom_ask", "cr f", cnv, self->bind_name_, self->viewZoom());
             if (self->accepts_drops_ && pd_class_->c_externdir) {
                 filedrop::initTk();
                 pdgui_vmess("gramsci_dnd_attach", "css", cnv, pd_class_->c_externdir->s_name,
@@ -4087,7 +4195,7 @@ public:
             if (self->resizable_) {
                 const char* grpTags[] = {self->object_tag_, self->grip_tag_, "gramsci_grip"};
                 const bool editing = glist_getcanvas(glist)->gl_edit != 0;
-                const int gs = self->gripSize();
+                const int gs = self->gripSize() * hz;
                 pdgui_vmess(nullptr, "crr iiiiiiii ri rs rs rS", cnv, "create", "polygon",
                             x2 - gs, y2 - gs, x2, y2 - gs, x2, y2, x2 - gs, y2,
                             "-width", 0, "-fill", "#C8C8C8",
@@ -4137,6 +4245,7 @@ public:
 
     static void onGrabMotion(void* z, t_floatarg dx, t_floatarg dy, t_floatarg up) {
         auto* self = reinterpret_cast<Object*>(z);
+        const float hz = static_cast<float>(hostZoom(self->hdr.canvas));
         if (self->active_resize_zone_ != 0) {
             if (up != 0.0f) {
                 self->active_resize_zone_ = 0;
@@ -4145,8 +4254,8 @@ public:
                 self->beginEdit();
                 static_cast<Derived*>(self)->onResized(self->width(), self->height());
             } else {
-                self->resize_accum_dx_ += dx;
-                self->resize_accum_dy_ += dy;
+                self->resize_accum_dx_ += dx / hz;
+                self->resize_accum_dy_ += dy / hz;
                 int newW = (self->active_resize_zone_ & 1)
                     ? std::max(self->min_width_, static_cast<int>(std::round(self->resize_start_w_ + self->resize_accum_dx_)))
                     : self->width();
@@ -4166,8 +4275,8 @@ public:
         if (up != 0.0f) {
             if (self->mouse_down_) {
                 self->mouse_down_ = false;
-                float lx = self->drag_x_ - text_xpix(&self->hdr.pd, self->hdr.canvas);
-                float ly = self->drag_y_ - text_ypix(&self->hdr.pd, self->hdr.canvas);
+                float lx = (self->drag_x_ - text_xpix(&self->hdr.pd, self->hdr.canvas)) / hz;
+                float ly = (self->drag_y_ - text_ypix(&self->hdr.pd, self->hdr.canvas)) / hz;
                 StateLock lk(self->state_mutex_);
                 self->beginEdit();
                 static_cast<Derived*>(self)->mouseReleased(lx - self->cap_l_, ly - self->cap_t_, self->last_mods_);
@@ -4175,11 +4284,11 @@ public:
         } else {
             self->drag_x_ += dx;
             self->drag_y_ += dy;
-            float lx = self->drag_x_ - text_xpix(&self->hdr.pd, self->hdr.canvas);
-            float ly = self->drag_y_ - text_ypix(&self->hdr.pd, self->hdr.canvas);
+            float lx = (self->drag_x_ - text_xpix(&self->hdr.pd, self->hdr.canvas)) / hz;
+            float ly = (self->drag_y_ - text_ypix(&self->hdr.pd, self->hdr.canvas)) / hz;
             StateLock lk(self->state_mutex_);
             self->beginEdit();
-            static_cast<Derived*>(self)->mouseDragged(lx - self->cap_l_, ly - self->cap_t_, dx, dy, self->last_mods_);
+            static_cast<Derived*>(self)->mouseDragged(lx - self->cap_l_, ly - self->cap_t_, dx / hz, dy / hz, self->last_mods_);
         }
     }
 
@@ -4190,8 +4299,9 @@ public:
                 ? text_widgetbehavior.w_clickfn(z, gl, xpix, ypix, shift, alt, dbl, doit)
                 : 0;
         }
-        float lx = static_cast<float>(xpix - text_xpix(&self->hdr.pd, gl));
-        float ly = static_cast<float>(ypix - text_ypix(&self->hdr.pd, gl));
+        const float hz = static_cast<float>(hostZoom(gl));
+        float lx = static_cast<float>(xpix - text_xpix(&self->hdr.pd, gl)) / hz;
+        float ly = static_cast<float>(ypix - text_ypix(&self->hdr.pd, gl)) / hz;
         int mods = (shift ? 1 : 0) | (alt ? 2 : 0) | (dbl ? 4 : 0);
         self->last_mods_ = mods;
 
@@ -4256,16 +4366,34 @@ public:
         }
     }
 
-    // Native panel (PlugData): called on the interface thread; converts to the same format as Tcl
+    // Native panel (PlugData): called on the interface thread, where nothing of Pd may be touched (not even
+    // gensym). The change waits in a queue that a clock empties on Pd's thread while the panel is open.
     static void nativePropsCb(void* ctx, const char* kind, const char* method, const char* value) {
         auto* self = static_cast<Object*>(ctx);
-        t_atom a[3];
-        std::string k = kind ? kind : "";
-        SETSYMBOL(&a[0], gensym(k.c_str()));
-        SETSYMBOL(&a[1], gensym(method ? method : ""));
-        if (k == "text" || k == "color") SETSYMBOL(&a[2], gensym(value ? value : ""));
-        else SETFLOAT(&a[2], static_cast<float>(atof(value ? value : "0")));
-        dispatchDialog(self, nullptr, 3, a);
+        std::lock_guard<std::mutex> lk(self->native_props_mutex_);
+        self->native_props_.push_back({kind ? kind : "", method ? method : "", value ? value : ""});
+    }
+
+    static void onNativePropsTick(Object* self) {
+#ifdef GR_PROPS_NATIVE
+        const bool open = gr_props::isOpen(self);    // before emptying the queue: closing may send a last change
+#else
+        const bool open = false;
+#endif
+        std::vector<NativeChange> changes;
+        {
+            std::lock_guard<std::mutex> lk(self->native_props_mutex_);
+            changes.swap(self->native_props_);
+        }
+        if (open) clock_delay(self->native_props_clock_, 30.0);
+        for (const auto& c : changes) {              // converts to the same format as the Tcl dialog
+            t_atom a[3];
+            SETSYMBOL(&a[0], gensym(c.kind.c_str()));
+            SETSYMBOL(&a[1], gensym(c.method.c_str()));
+            if (c.kind == "text" || c.kind == "color") SETSYMBOL(&a[2], gensym(c.value.c_str()));
+            else SETFLOAT(&a[2], static_cast<float>(atof(c.value.c_str())));
+            dispatchDialog(self, nullptr, 3, a);
+        }
     }
 
     // --- Introspection ([gr.prop]) ---
@@ -4824,7 +4952,29 @@ public:
         done = true;
         pdgui_vmess("eval", "r",
             "{proc gramsci_photo_set {p f} {catch {$p configure -file $f}};"
-            "proc gramsci_photo_del {p} {catch {image delete $p}}}");
+            "proc gramsci_photo_del {p} {catch {image delete $p}};"
+            // The zoom of Pd 0.57+ belongs to the interface (pd_canvaszoom.tcl): it moves and scales the canvas
+            // items, but not images. Objects are told the factor when they appear and when it changes.
+            "proc gramsci_zoom_of {c} {"
+              "if {[info exists ::pd_canvaszoom::zdepth($c)]} {return $::pd_canvaszoom::zdepth($c)};"
+              "return 1.0};"
+            "proc gramsci_zoom_ask {c name known} {"
+              "set z [gramsci_zoom_of $c];"
+              "if {abs($z - $known) > 0.00001 * $z} {pdsend \"$name _gramsci_zoom $z\"}};"
+            "proc gramsci_zoom_tell {c} {"
+              "if {![winfo exists $c]} return;"
+              "set z [gramsci_zoom_of $c];"
+              "foreach i [$c find withtag gramsci_picture] {"
+                "foreach t [$c gettags $i] {"
+                  "if {[string match gramsci_img_* $t]} {"
+                    "pdsend \"[string tolower [string map {gramsci_img_ __gramsci_} $t]] _gramsci_zoom $z\"}}}};"
+            // many steps arrive while the wheel turns: draw only when it rests
+            "proc gramsci_zoom_changed {n c op} {"
+              "if {[info exists ::gramsci_zoom_job($c)]} {after cancel $::gramsci_zoom_job($c)};"
+              "set ::gramsci_zoom_job($c) [after 50 [list gramsci_zoom_tell $c]]};"
+            "if {[namespace exists ::pd_canvaszoom] && ![info exists ::gramsci_zoom_on]} {"
+              "set ::gramsci_zoom_on 1;"
+              "trace add variable ::pd_canvaszoom::zdepth write gramsci_zoom_changed}}");
     }
 
     static void gramsciPropsInitTk() {
@@ -4902,18 +5052,35 @@ public:
     // Intercepted clicks/moves (canvas coordinates) -> object hooks
     static void dispatchTkOverlay(Object* self, t_symbol* s, int argc, t_atom* argv) {
         if (argc < 2 || !self->hdr.canvas) return;
-        float lx = atom_getfloat(&argv[0]) - static_cast<float>(text_xpix(&self->hdr.pd, self->hdr.canvas));
-        float ly = atom_getfloat(&argv[1]) - static_cast<float>(text_ypix(&self->hdr.pd, self->hdr.canvas));
+        const float hz = static_cast<float>(hostZoom(self->hdr.canvas));
+        float lx = (atom_getfloat(&argv[0]) - static_cast<float>(text_xpix(&self->hdr.pd, self->hdr.canvas))) / hz;
+        float ly = (atom_getfloat(&argv[1]) - static_cast<float>(text_ypix(&self->hdr.pd, self->hdr.canvas))) / hz;
         StateLock lk(self->state_mutex_);
         if (std::string(s->s_name) == "ovclick") { self->beginEdit(); static_cast<Derived*>(self)->mousePressed(lx, ly, 0, 0); }
         else static_cast<Derived*>(self)->mouseMoved(lx, ly, 0);
     }
 
+    // The interface zoomed the window (Pd 0.57 and later): draw the picture again at the new size
+    static void dispatchZoom(Object* self, t_symbol*, int argc, t_atom* argv) {
+        if (argc < 1 || !self->hdr.has_gui) return;
+        const float z = atom_getfloat(&argv[0]);
+        if (!(z > 0.0f)) return;
+        const float zoom = std::clamp(z, 1.0f / 32.0f, 32.0f);
+        if (zoom == self->viewZoom()) return;
+        self->view_zoom_.store(zoom);
+        if (!self->tk_visible_) return;
+        self->configurePhotoSize();
+        self->repaint(LAYER_ALL);
+        static_cast<Derived*>(self)->onZoomChanged();
+    }
+
     // Resize by the handle in edit mode (without Cmd/Ctrl). Arrives through a Tk binding.
     static void dispatchTkResize(Object* self, t_symbol* s, int argc, t_atom* argv) {
         if (argc < 3 || !self->resizable_ || !self->hdr.canvas) return;
-        float X = atom_getfloat(&argv[0]);
-        float Y = atom_getfloat(&argv[1]);
+        // screen pixels to units of the object
+        const float zoom = static_cast<float>(hostZoom(self->hdr.canvas)) * self->viewZoom();
+        float X = atom_getfloat(&argv[0]) / zoom;
+        float Y = atom_getfloat(&argv[1]) / zoom;
         int state = static_cast<int>(atom_getfloat(&argv[2]));
         const std::string name = s->s_name;
         if (name == "resizedown") {
@@ -5070,13 +5237,20 @@ public:
         char* text = nullptr;
         int n = 0;
         binbuf_gettext(b, &text, &n);
-        std::string full(text ? text : "", static_cast<size_t>(std::max(0, n)));
+        o->recreate_as_.assign(text ? text : "", static_cast<size_t>(std::max(0, n)));
         if (text) freebytes(text, static_cast<size_t>(n));
         binbuf_free(b);
+        // Not now: the message may be on its way through a connection of this object, and recreating the
+        // object frees that connection while Pd still walks along it.
+        if (!o->recreate_clock_) o->recreate_clock_ = clock_new(o, reinterpret_cast<t_method>(&Object::onRecreateTick));
+        clock_delay(o->recreate_clock_, 0);
+    }
+
+    static void onRecreateTick(Object* o) {
         t_canvas* cnv = o->hdr.canvas;
+        const std::string full = o->recreate_as_;       // `o` is freed below
         if (!cnv || full.empty()) return;
-        Object::prepareReconnect(cnv, reinterpret_cast<t_gobj*>(o));
-        text_setto(reinterpret_cast<t_text*>(o), cnv, full.c_str(), static_cast<int>(full.size()));
+        recreate(cnv, reinterpret_cast<t_text*>(o), full);
     }
 
     // --- Standard Pd Message Dispatchers ---
@@ -5391,6 +5565,7 @@ public:
     static t_class* pdClass() { return pd_class_; }
 
     static void registerClass(const char* className, bool enableDsp = false, int classFlags = CLASS_DEFAULT) {
+        theme::settingsApi();      // before any thread of ours
         const auto freeFn = reinterpret_cast<t_method>(&Object::pdFree);
         const auto luaFree = reinterpret_cast<t_method>(plugDataLuaFreeMethod());
         if (isPlugDataLuaHost() && !luaFree)
@@ -5453,6 +5628,8 @@ public:
         for (const char* m : {"resizedown", "resizemove", "resizeup"})
             class_addmethod(pd_class_, reinterpret_cast<t_method>(&Object::dispatchTkResize),
                             gensym(m), A_GIMME, 0);
+        class_addmethod(pd_class_, reinterpret_cast<t_method>(&Object::dispatchZoom),
+                        gensym("_gramsci_zoom"), A_GIMME, 0);
         class_addmethod(pd_class_, reinterpret_cast<t_method>(&Object::dispatchFileDrop),
                         gensym("filedrop"), A_GIMME, 0);
         class_addmethod(pd_class_, reinterpret_cast<t_method>(&Object::dispatchPlugDataMouse),
@@ -5639,6 +5816,12 @@ private:
     std::string theme_base_;      // the theme asked for; theme_name_ may be its light or dark version
     bool dark_look_ = false;
     bool manual_colors_ = false;  // a color was set by hand: a later theme change leaves the colors alone
+    struct NativeChange { std::string kind, method, value; };
+    std::mutex native_props_mutex_;
+    std::vector<NativeChange> native_props_;      // changes made in the native panel, for Pd's thread
+    t_clock* native_props_clock_ = nullptr;
+    std::string recreate_as_;                     // the `arguments` message: the new text of the box
+    t_clock* recreate_clock_ = nullptr;
     std::mutex frame_file_mutex_;   // PNG/PPM slot files: render worker and external frame writers
     std::atomic<uint32_t> dirty_layers_{LAYER_ALL};
     t_clock* render_clock_ = nullptr;
@@ -5647,6 +5830,8 @@ private:
     bool clock_running_ = false;
     float gui_fps_ = 30.0f;
 
+    std::atomic<int> host_zoom_{1};         // see hostZoom()
+    std::atomic<float> view_zoom_{1.0f};
     bool tk_visible_ = false;
     bool selected_ = false;
     bool mouse_down_ = false;

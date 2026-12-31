@@ -176,7 +176,6 @@
 #X text 964 128 sin at 1 Hz), f 39;
 #X obj 654 188 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 196 details, f 18;
-#X text 794 196 , f 22;
 #X text 964 196 @shape @freq @period @phase @width @skew @curve @range <low> <high> @seed, f 39;
 #X obj 654 256 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 652 294 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label shapes @labelsize 12 @padding 8;
@@ -185,11 +184,9 @@
 #X text 964 324 description, f 39;
 #X obj 654 348 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
 #X text 654 356 details, f 18;
-#X text 794 356 , f 22;
 #X text 964 356 sin \, cos \, tri \, saw (rising) \, isaw (falling) \, sqr \, phs (ramp) \, rand (new each cycle) \, srand (smooth random) \, glottis (vocal pulse) \, bow (bidirectional stroke) \, arch (unipolar stroke) \, trap (trapezoidal envelope), f 39;
 #X obj 654 488 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 496 Range, f 18;
-#X text 794 496 , f 22;
 #X text 964 496 -1 to 1 (phs \, glottis \, arch \, trap: 0 to 1) until you set another one. The waveforms are not band limited: use them to modulate or excite gr.phys.*, f 39;
 #X obj 654 574 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 652 612 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label messages @labelsize 12 @padding 8;

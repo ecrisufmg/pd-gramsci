@@ -1435,12 +1435,12 @@ public:
             // The entry has no "all" and no toplevel in its bindtags: Pd must not see what is typed (a
             // Backspace would delete selected objects, Paste would paste boxes into the patch). The
             // editing events of Pd's menus are turned into the entry's own.
-            "proc gramsci_agent_open {c target tag x y w h bg fg acc hex} {"
+            "proc gramsci_agent_open {c target tag x y w h bg fg acc hex size} {"
               "set e $c.gragent_$target;"
               "gramsci_agent_close $c $target $tag;"
               "entry $e -bg $bg -fg $fg -insertbackground $acc -selectbackground $acc -selectforeground $bg "
                 "-relief flat -bd 0 -highlightthickness 1 -highlightcolor $acc -highlightbackground $acc;"
-              "catch {$e configure -font [list $::font_family -12]};"
+              "catch {$e configure -font [list $::font_family -$size]};"
               "$e insert 0 [gramsci_agent_unhex $hex];"
               "$e icursor end;"
               "bindtags $e [list $e Entry];"
@@ -1467,7 +1467,8 @@ public:
               "$e delete 0 end;"
               "$e insert 0 [gramsci_agent_unhex $hex];"
               "$e icursor end};"
-            "proc gramsci_agent_pos {c tag x y w h} {"
+            "proc gramsci_agent_pos {c target tag x y w h size} {"
+              "catch {$c.gragent_$target configure -font [list $::font_family -$size]};"
               "catch {$c coords ${tag}_win $x $y; $c itemconfigure ${tag}_win -width $w -height $h}};"
             "proc gramsci_agent_colors {c target bg fg acc} {"
               "set e $c.gragent_$target;"
@@ -1492,26 +1493,35 @@ public:
         initTkEntryProcs();
         t_canvas* cnv = glist_getcanvas(canvas());
         const Rect r = inputBox();
-        const int x = text_xpix(&hdr.pd, canvas()) + static_cast<int>(std::round(r.x));
-        const int y = text_ypix(&hdr.pd, canvas()) + static_cast<int>(std::round(r.y));
-        const int w = static_cast<int>(std::round(r.w));
-        const int h = static_cast<int>(std::round(r.h));
+        const float hz = static_cast<float>(hostZoom(canvas()));
+        const int x = text_xpix(&hdr.pd, canvas()) + static_cast<int>(std::round(r.x * hz));
+        const int y = text_ypix(&hdr.pd, canvas()) + static_cast<int>(std::round(r.y * hz));
+        const int w = static_cast<int>(std::round(r.w * hz));
+        const int h = static_cast<int>(std::round(r.h * hz));
         const std::string hex = hexEncode(inline_text_);
         tk_entry_active_ = true;
-        pdgui_vmess("gramsci_agent_open", "crr iiii ssss",
+        pdgui_vmess("gramsci_agent_open", "crr iiii ssss i",
                     cnv, bindName(), objectTag(), x, y, w, h,
-                    c_well.toHex().c_str(), c_fg.toHex().c_str(), c_accent.toHex().c_str(), hex.c_str());
+                    c_well.toHex().c_str(), c_fg.toHex().c_str(), c_accent.toHex().c_str(), hex.c_str(), entryFontSize());
     }
+
+    // Tk scales the entry with the window, but not its font
+    int entryFontSize() const {
+        return std::max(4, static_cast<int>(std::lround(12.0f * static_cast<float>(hostZoom(canvas())) * viewZoom())));
+    }
+
+    void onZoomChanged() { positionTkEntry(); }
 
     void positionTkEntry() {
         if (!tk_entry_active_ || isPlugDataBackend() || !tkVisible() || !canvas() || !glist_isvisible(canvas())) return;
         t_canvas* cnv = glist_getcanvas(canvas());
         const Rect r = inputBox();
-        const int x = text_xpix(&hdr.pd, canvas()) + static_cast<int>(std::round(r.x));
-        const int y = text_ypix(&hdr.pd, canvas()) + static_cast<int>(std::round(r.y));
-        const int w = static_cast<int>(std::round(r.w));
-        const int h = static_cast<int>(std::round(r.h));
-        pdgui_vmess("gramsci_agent_pos", "cr iiii", cnv, objectTag(), x, y, w, h);
+        const float hz = static_cast<float>(hostZoom(canvas()));
+        const int x = text_xpix(&hdr.pd, canvas()) + static_cast<int>(std::round(r.x * hz));
+        const int y = text_ypix(&hdr.pd, canvas()) + static_cast<int>(std::round(r.y * hz));
+        const int w = static_cast<int>(std::round(r.w * hz));
+        const int h = static_cast<int>(std::round(r.h * hz));
+        pdgui_vmess("gramsci_agent_pos", "crr iiii i", cnv, bindName(), objectTag(), x, y, w, h, entryFontSize());
     }
 
     void syncTkEntryText() {

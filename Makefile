@@ -79,7 +79,7 @@ else ifeq ($(PLATFORM),linux)
         WEBVIEW_TARGETS = $(WEBVIEW_HOST) $(DIST)/gr.webview.$(EXT)
     else
         WEBVIEW_TARGETS :=
-        $(warning WebKitGTK (webkit2gtk-4.1) not found by pkg-config: gr.webview will not be built)
+        $(warning WebKitGTK (webkit2gtk-4.1) not found by pkg-config: gr.webview and the native window of gr.agent will not be built. Install its development package and run make again)
     endif
     # movie~: FFmpeg libraries (src/core/gr_movie_linux.cpp); without the development packages the
     # target is skipped
@@ -114,6 +114,8 @@ else
     ifneq ($(wildcard $(WEBVIEW2_DIR)/WebView2.h),)
         WEBVIEW_HOST := $(DIST)/webview_host.exe
         WEBVIEW_TARGETS := $(DIST)/webview_host.exe $(DIST)/WebView2Loader.dll $(DIST)/gr.webview.$(EXT)
+    else
+        $(warning WebView2 SDK not found in $(WEBVIEW2_DIR): gr.webview and the native window of gr.agent will not be built. Run python tools/get_webview2.py and make again)
     endif
     # movie~: Media Foundation e WIC (src/core/gr_movie_win.cpp)
     MOVIE_TARGETS := $(DIST)/gr.movie~.$(EXT)

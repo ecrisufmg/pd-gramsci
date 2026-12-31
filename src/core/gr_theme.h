@@ -30,10 +30,18 @@
 #define GR_THEME_H
 
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
+#include <map>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace gramsci {
 namespace theme {
@@ -236,6 +244,86 @@ inline const Theme* builtin(const std::string& name) {
     return nullptr;
 }
 
+// ------------------------------------------------------------------ settings shared by the binaries
+//
+// Every object is a binary of its own, with its own copy of this code, and all of them share the settings below.
+// The first one loaded keeps them, behind a lock, and publishes how to reach them in one environment variable,
+// written once, before any of our threads exists. (The settings used to be environment variables themselves:
+// changing the environment while another thread reads it is undefined behavior.) Only C types cross the border.
+struct SettingsApi {
+    int (*get)(const char* key, char* out, int size);      // length of the value, -1 if it was never set
+    void (*set)(const char* key, const char* value);
+};
+
+struct SettingsStore {
+    std::mutex mutex;
+    std::map<std::string, std::string> values;
+    static SettingsStore& self() {
+        static SettingsStore* const store = new SettingsStore;      // never destroyed: other binaries use it
+        return *store;
+    }
+    static int get(const char* key, char* out, int size) {
+        SettingsStore& s = self();
+        std::lock_guard<std::mutex> lk(s.mutex);
+        const auto it = s.values.find(key);
+        if (it == s.values.end()) return -1;
+        if (out && size > 0) std::snprintf(out, static_cast<size_t>(size), "%s", it->second.c_str());
+        return static_cast<int>(it->second.size());
+    }
+    static void set(const char* key, const char* value) {
+        SettingsStore& s = self();
+        std::lock_guard<std::mutex> lk(s.mutex);
+        s.values[key] = value;
+    }
+};
+
+// registerClass() calls it first, on Pd's thread
+inline const SettingsApi& settingsApi() {
+    static const SettingsApi* const api = [] {
+        static const SettingsApi own{&SettingsStore::get, &SettingsStore::set};
+        constexpr const char* kKey = "GRAMSCI_SETTINGS_API_1";
+#ifdef _WIN32
+        const long pid = static_cast<long>(_getpid());
+#else
+        const long pid = static_cast<long>(getpid());
+#endif
+        // the process number tells an address of this process from one inherited from a parent
+        long owner = 0;
+        unsigned long long address = 0;
+        const char* published = std::getenv(kKey);
+        if (published && std::sscanf(published, "%ld:%llx", &owner, &address) == 2 && owner == pid && address)
+            return reinterpret_cast<const SettingsApi*>(static_cast<uintptr_t>(address));
+        char text[64];
+        std::snprintf(text, sizeof text, "%ld:%llx", pid, static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(&own)));
+#ifdef _WIN32
+        _putenv_s(kKey, text);
+#else
+        setenv(kKey, text, 1);
+#endif
+        return &own;
+    }();
+    return *api;
+}
+
+// A setting; one never set may still come from the environment Pd was started with
+inline std::string env(const char* key) {
+    std::string value(256, '\0');
+    for (;;) {
+        const int n = settingsApi().get(key, &value[0], static_cast<int>(value.size()));
+        if (n < 0) {
+            const char* v = std::getenv(key);
+            return v ? v : "";
+        }
+        if (n < static_cast<int>(value.size())) {
+            value.resize(static_cast<size_t>(n));
+            return value;
+        }
+        value.assign(static_cast<size_t>(n) + 1, '\0');
+    }
+}
+
+inline void setEnv(const char* key, const std::string& value) { settingsApi().set(key, value.c_str()); }
+
 inline std::string envName(const std::string& name) { return "GRAMSCI_THEME_DEF_" + name; }
 
 inline bool find(const std::string& name, Theme& out, t_canvas* cnv, int depth = 0);
@@ -319,7 +407,7 @@ inline bool parse(const std::string& name, const std::string& spec, Theme& out, 
 // Definitions made by message, then the built-in themes, then name.grtheme files
 inline bool find(const std::string& name, Theme& out, t_canvas* cnv, int depth) {
     if (name.empty() || depth > 4) return false;
-    if (const char* spec = std::getenv(envName(name).c_str())) return parse(name, spec, out, cnv, depth);
+    if (const std::string spec = env(envName(name).c_str()); !spec.empty()) return parse(name, spec, out, cnv, depth);
     if (const Theme* t = builtin(name)) {
         out = *t;
         return true;
@@ -344,27 +432,10 @@ inline bool find(const std::string& name, Theme& out, t_canvas* cnv, int depth) 
     return false;
 }
 
-inline void define(const std::string& name, const std::string& spec) {
-#ifdef _WIN32
-    _putenv_s(envName(name).c_str(), spec.c_str());
-#else
-    setenv(envName(name).c_str(), spec.c_str(), 1);
-#endif
-}
+inline void define(const std::string& name, const std::string& spec) { setEnv(envName(name).c_str(), spec); }
 
-inline std::string global() {
-    const char* g = std::getenv("GRAMSCI_THEME_GLOBAL");
-    return g ? g : "";
-}
-
-inline void setGlobal(const std::string& name) {
-#ifdef _WIN32
-    _putenv_s("GRAMSCI_THEME_GLOBAL", name.c_str());
-#else
-    if (name.empty()) unsetenv("GRAMSCI_THEME_GLOBAL");
-    else setenv("GRAMSCI_THEME_GLOBAL", name.c_str(), 1);
-#endif
-}
+inline std::string global() { return env("GRAMSCI_THEME_GLOBAL"); }
+inline void setGlobal(const std::string& name) { setEnv("GRAMSCI_THEME_GLOBAL", name); }
 
 // ------------------------------------------------------------------ light and dark
 
@@ -378,20 +449,6 @@ inline std::string variant(const std::string& name, bool dark, t_canvas* cnv) {
     for (const auto& p : pairs)
         if (name == p[0] || name == p[1]) return p[dark ? 0 : 1];
     return pairs[0][dark ? 0 : 1];
-}
-
-inline std::string env(const char* key) {
-    const char* v = std::getenv(key);
-    return v ? v : "";
-}
-
-inline void setEnv(const char* key, const std::string& value) {
-#ifdef _WIN32
-    _putenv_s(key, value.c_str());
-#else
-    if (value.empty()) unsetenv(key);
-    else setenv(key, value.c_str(), 1);
-#endif
 }
 
 // the global scheme: "light", "dark" or empty
@@ -505,7 +562,7 @@ inline void loadSettings() {
         else if (key == "define") {
             std::string rest;
             std::getline(in, rest);
-            if (!std::getenv(envName(value).c_str())) define(value, rest);
+            if (env(envName(value).c_str()).empty()) define(value, rest);
         }
     }
 }

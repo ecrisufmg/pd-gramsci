@@ -549,10 +549,12 @@ public:
         ++display.rev;
     }
 
-    void onResized(int w, int h) {
+    void onZoomChanged() { onResized(width(), height()); }
+
+    void onResized(int, int) {
         {
             std::lock_guard<std::mutex> lk(display.m);
-            display.w = w; display.h = h;
+            display.w = pictureWidth(); display.h = pictureHeight();
             ++display.rev;
         }
         // the core redraws in parallel: publishes the frame again right after
@@ -935,7 +937,7 @@ public:
         const bool plugdata = isPlugDataBackend();
         { static int n = 0; if (n++ % 120 == 0) gramsci::debugLog("movie updateScreen plugdata=%d pic=%d seq=%llu ready=%d", plugdata ? 1 : 0, pic.active() ? 1 : 0, (unsigned long long)(media ? media->picSeq.load() : 0), media ? 1 : 0); }
         const bool visible = !plugdata && canvas() && glist_isvisible(canvas()) && gobj_shouldvis(&hdr.pd.te_g, canvas());
-        int tw = width(), th = height();
+        int tw = pictureWidth(), th = pictureHeight();      // Pd Vanilla: follows the zoom of the window
         if (plugdata) gramsci::plugdataTextureSize(&hdr.pd.te_g, &tw, &th);
         {
             std::lock_guard<std::mutex> lk(display.m);
@@ -993,10 +995,10 @@ public:
             const Picture& p = media->picture;
             if (p.w > 0 && p.h > 0) {
                 if (g.isRaster()) {              // the image already carries the bar
-                    if (p.w == width() && p.h == height()) {
+                    if (p.w == pictureWidth() && p.h == pictureHeight()) {
                         std::vector<uint8_t> rgba(p.bgra);
                         for (size_t i = 0; i + 3 < rgba.size(); i += 4) std::swap(rgba[i], rgba[i + 2]);
-                        g.blitRGBA(rgba.data(), p.w, p.h, 0.0f, 0.0f);
+                        g.blitRGBA(rgba.data(), p.w, p.h, 0.0f, 0.0f, true);
                         return;
                     }
                 } else {                         // PlugData without a texture: block preview

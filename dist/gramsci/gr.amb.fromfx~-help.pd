@@ -835,7 +835,6 @@
 #X text 964 530 order 1 gives the four feeds of a tetrahedron (front-left-up \, front-right-down \, back-left-down \, back-right-up) \, order N gives (N+1)^2 feeds. [gr.amb.tofx~] and [gr.amb.fromfx~] are exact inverses: nothing in between \, the bus comes back unchanged (error around 1e-7), f 39;
 #X obj 654 680 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 688 Why, f 18;
-#X text 794 688 , f 22;
 #X text 964 688 any ordinary effect (filter \, delay \, compressor \, distortion...) can then be used on an Ambisonics bus without knowing anything about Ambisonics. Put one copy of the effect on every plain signal. A linear effect that is identical on all of them is neutral (it does not move anything \, in the ACN domain as well) \; nonlinear effects (distortion \, compressors \, gates) and effects that differ from channel to channel change the sound but keep the directions much better on the points (the theory tab shows how much), f 39;
 #X obj 654 964 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 972 No, f 18;
