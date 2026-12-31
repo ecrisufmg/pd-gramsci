@@ -172,7 +172,8 @@ def unsafe_items(patch, unsafe):
     found = []
     for box in patch["objects"]:
         if box["type"] == "obj":
-            words = box["text"].split()
+            # as Pd will read it: a backslash must not hide a name ("sh\\ell")
+            words = box["text"].replace("\\", "").split() or [""]
             name = words[0]
             if (name in unsafe or name.split("/")[-1] in unsafe
                     or (name in ("s", "send") and len(words) > 1 and reaches_pd(words[1]))):

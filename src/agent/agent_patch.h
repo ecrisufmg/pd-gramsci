@@ -287,10 +287,11 @@ inline void unsafeItems(const json& patch, const std::set<std::string>& unsafeCl
     for (const auto& box : patch["objects"]) {
         const std::string type = box["type"], text = box["text"];
         if (type == "obj") {
-            const auto words = splitWords(text);
             // as Pd will read it: a backslash must not hide a name ("sh\ell")
-            std::string name = words[0];
-            name.erase(std::remove(name.begin(), name.end(), '\\'), name.end());
+            std::string plain = text;
+            plain.erase(std::remove(plain.begin(), plain.end(), '\\'), plain.end());
+            const auto words = splitWords(plain);
+            const std::string name = words.empty() ? "" : words[0];
             const size_t slash = name.find_last_of('/');
             const std::string base = slash == std::string::npos ? name : name.substr(slash + 1);
             if (unsafeClasses.count(name) || unsafeClasses.count(base) ||

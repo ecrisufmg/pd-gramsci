@@ -8,7 +8,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 - **Zoom of the patch window (Pd Vanilla):** objects follow the zoom of Pd 0.57, at any level, and the 2x zoom of
   earlier versions. The picture is drawn again at the new size, so it stays sharp, and inlets and outlets sit on the
-  border of the object (#1).
+  border of the object (#1). Pictures are limited to 24 million pixels, which only matters for large objects at very
+  high zoom.
 - Pd could freeze when a `gr.webview` was created or a graphical object was deleted.
 - `gr.buf~` and `gr.playlist~`: Pd could freeze when they were deleted while loading or resampling a file.
 - `gr.send~`, `gr.receive~`:
@@ -18,6 +19,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - `gr.soundview~`, `gr.play_ctl`, `gr.rec_ctl`: `@datafps` no longer depends on the redraw rate (`@guifps`).
 - `gr.agent`: escaped spaces and backslashes are kept in the patches it writes; closing it during a question to Pd
   no longer waits up to 20 seconds.
+- `gr.agent` (security): a backslash inside a name (`sh\ell`, `s p\d`) could hide an object that needs confirmation.
 - plugdata: possible memory corruption when an object was created again with its connections, and changes in the macOS
   properties panel applied outside Pd's thread.
 - Global themes and settings no longer change environment variables while other threads may read them.
