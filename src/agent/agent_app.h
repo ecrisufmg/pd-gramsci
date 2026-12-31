@@ -114,7 +114,11 @@ public:
     ~App() { shutdown(); }
 
     void shutdown() {
-        quitting_ = true;
+        {
+            // under the mutex askPd() waits with: otherwise the notification can be lost, and it waits 20 s
+            std::lock_guard<std::mutex> lk(replyMutex_);
+            quitting_ = true;
+        }
         cancel_ = true;
         modelsCancel_ = true;
         replyCv_.notify_all();

@@ -341,11 +341,9 @@
 #X text 350 936 How multiple at points are used: seq joins all of them in order \; rand picks one at random., f 37;
 #X obj 30 996 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1004 release / off, f 22;
-#X text 200 1004 , f 19;
 #X text 350 1004 Fades out with the release time and curve. release/rel/relms/releasems [<i>] <ms> [<curve>] sets the release time globally or for layer i \; attack/attackms [<i>] <ms> [<curve>] sets fade-in globally or per layer \; curve linear|exp|scurve \; hold <ms> releases by itself \; legato 0|1 swaps material without a new attack \; retrig <ms> (100 ms) fades out & delays before re-attacking a sounding layer \; stop cuts with stopfade <ms>., f 37;
 #X obj 30 1244 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1252 relnewest / reloldest, f 22;
-#X text 200 1252 , f 19;
 #X text 350 1252 Fades out the newest or oldest playing layer (aliases relnew/releaselast \, relold)., f 37;
 #X obj 30 1312 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1320 layers / layer / mute / solo, f 22;
@@ -403,7 +401,6 @@
 #X text 350 2206 Circular recording: keeps the last @seconds forever. Starts recording., f 37;
 #X obj 30 2248 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 2256 clear, f 22;
-#X text 200 2256 , f 19;
 #X text 350 2256 Empties the internal ring buffer., f 37;
 #X obj 30 2280 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 2288 seconds / secs / channels, f 22;
@@ -480,8 +477,6 @@
 #X text 824 1164 <0..1>, f 19;
 #X text 974 1164 Starting phase of the LFO., f 37;
 #X obj 654 1188 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
-#X text 654 1196 , f 22;
-#X text 824 1196 , f 19;
 #X text 974 1196 The motion clock is not reset by a trig \, so a rotating or wandering layer keeps moving smoothly. Per layer: layer 2 motion random \\ \; layer 2 speed 0.25 \\ \; layer 2 range 180., f 37;
 #X obj 654 1310 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 652 1332 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label arguments and attributes @labelsize 12 @padding 8;

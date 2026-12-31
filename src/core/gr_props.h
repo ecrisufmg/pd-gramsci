@@ -19,9 +19,11 @@ typedef void (*Callback)(void* ctx, const char* kind, const char* method, const 
 #ifdef __APPLE__
 void open(void* key, const char* title, const char* spec, Callback cb);
 void close(void* key);
+bool isOpen(void* key);
 #else
 inline void open(void*, const char*, const char*, Callback) {}
 inline void close(void*) {}
+inline bool isOpen(void*) { return false; }
 #endif
 }
 

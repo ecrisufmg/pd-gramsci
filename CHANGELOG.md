@@ -1,0 +1,39 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org).
+
+## 0.1.1 (unreleased)
+
+### Fixed
+
+- **Zoom of the patch window (Pd Vanilla):** objects follow the zoom of Pd 0.57, at any level, and the 2x zoom of
+  earlier versions. The picture is drawn again at the new size, so it stays sharp, and inlets and outlets sit on the
+  border of the object (#1).
+- Pd could freeze when a `gr.webview` was created or a graphical object was deleted.
+- `gr.buf~` and `gr.playlist~`: Pd could freeze when they were deleted while loading or resampling a file.
+- `gr.send~`, `gr.receive~`:
+  - silence, instead of the last block repeated, when every sender is turned off by `[switch~]`;
+  - correct sum in subpatches with overlap or upsampling (`[block~ 64 4]`, `[block~ 64 1 2]`);
+  - an error in the Pd window when senders and receivers have different block sizes, instead of plain silence.
+- `gr.soundview~`, `gr.play_ctl`, `gr.rec_ctl`: `@datafps` no longer depends on the redraw rate (`@guifps`).
+- `gr.agent`: escaped spaces and backslashes are kept in the patches it writes; closing it during a question to Pd
+  no longer waits up to 20 seconds.
+- plugdata: possible memory corruption when an object was created again with its connections, and changes in the macOS
+  properties panel applied outside Pd's thread.
+- Global themes and settings no longer change environment variables while other threads may read them.
+- Helps: empty cells of the reference tables showed the word "comment"; the help of `gr.adc~` was out of date.
+
+### Added
+
+- `gr.mtx.ctl`: rectangular cells. Resizing the box changes width and height separately; `@cellw`, `@cellh` and the
+  messages `cellw`, `cellh` set them. `setcellsize` still makes square cells.
+- `gr.send~`: new help, with notes on block sizes and `[switch~]`.
+
+### Changed
+
+- `gr.mtx.ctl`: in a box that is not in the proportion of the grid, the cells now fill it instead of staying square.
+- Externals built with the sources of 0.1.0 do not share the global theme with those of 0.1.1: build them again.
+
+## 0.1.0 (2026-12-20)
+
+First public release.

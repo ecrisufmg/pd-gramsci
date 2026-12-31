@@ -86,6 +86,7 @@ public:
     gramsci::adm::AdmScene adm_scene;
     std::mutex async_mtx_;
     std::deque<AsyncJobResult> async_done_;
+    int async_pending_ = 0;             // jobs whose result has not been taken yet (Pd's thread)
     std::vector<std::thread> async_workers_;
     std::atomic<bool> async_alive_{true};
     std::atomic<bool> resample_busy_{false};
@@ -632,6 +633,14 @@ public:
             std::lock_guard<std::mutex> lk(async_mtx_);
             items.swap(async_done_);
         }
+        async_pending_ -= static_cast<int>(items.size());
+        if (async_pending_ > 0) {
+            clock_delay(async_clock, kAsyncPollMs);
+        } else {                                       // all of them have finished
+            for (auto& th : async_workers_)
+                if (th.joinable()) th.join();
+            async_workers_.clear();
+        }
         if (items.empty()) return;
         for (auto& r : items) {
             resample_busy_.store(false, std::memory_order_release);
@@ -670,8 +679,17 @@ public:
         }
     }
 
+    // The threads never call Pd: this clock looks for their results. (They used to take sys_lock() to set it,
+    // and deadlocked with the destructor, which waits for them with that lock held.)
+    static constexpr double kAsyncPollMs = 10.0;
+    void expectAsyncResult() {
+        ++async_pending_;
+        if (async_clock) clock_delay(async_clock, kAsyncPollMs);
+    }
+
     void startAsyncLoadAndResample(const std::string& fname, const std::string& resolved, float target_sr) {
         resample_busy_.store(true, std::memory_order_release);
+        expectAsyncResult();
         async_workers_.emplace_back([this, fname, resolved, target_sr]() {
             AsyncJobResult res;
             res.is_load = true;
@@ -698,9 +716,6 @@ public:
                     std::lock_guard<std::mutex> lk(async_mtx_);
                     async_done_.push_back(std::move(res));
                 }
-                sys_lock();
-                if (async_clock) clock_delay(async_clock, 0);
-                sys_unlock();
             }
         });
     }
@@ -724,6 +739,7 @@ public:
             return;
         }
         const std::string nm = realPrefix();
+        expectAsyncResult();
         async_workers_.emplace_back([this, nm, inData = std::move(inData), cur_sr, target_sr]() mutable {
             AsyncJobResult res;
             res.is_load = false;
@@ -740,9 +756,6 @@ public:
                     std::lock_guard<std::mutex> lk(async_mtx_);
                     async_done_.push_back(std::move(res));
                 }
-                sys_lock();
-                if (async_clock) clock_delay(async_clock, 0);
-                sys_unlock();
             }
         });
     }

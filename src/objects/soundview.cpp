@@ -58,12 +58,14 @@ public:
     std::vector<float> level, hold_db;
     std::vector<double> hold_t;
     std::vector<char> clipped;
-    double last_t = 0.0, last_out_t = 0.0;
+    double last_t = 0.0;
     t_clock* tick_clock = nullptr;
+    t_clock* data_clock = nullptr;      // level output, at its own rate (@datafps), whatever the redraw rate
 
     ~GrSoundview() {
         stopRenderWorker();     // before the members it draws from are destroyed
         if (tick_clock) clock_free(tick_clock);
+        if (data_clock) clock_free(data_clock);
     }
 
     void setTheme(bool isDark) {
@@ -108,7 +110,7 @@ public:
         db_min = std::min(-12.0f, p.getFloat("dbmin", -60.0f));
         decay_dbs = std::max(1.0f, p.getFloat("decay", 30.0f));
         hold_ms = std::max(0.0f, p.getFloat("hold", 1500.0f));
-        data_fps = std::max(0.0f, p.getFloat("datafps", 0.0f));
+        data_fps = std::clamp(p.getFloat("datafps", 0.0f), 0.0f, 1000.0f);
         fontsize = p.getFloat("fontsize fs", 0.0f);
         float w = p.getFloat("width w", 220.0f);
         float h = p.getFloat("height h", 80.0f);
@@ -137,8 +139,24 @@ public:
         setSize(w, h);
 
         last_t = clock_getlogicaltime();
-        last_out_t = last_t;
         clock_delay(tick_clock, 1000.0 / static_cast<double>(guiFps()));
+        data_clock = clock_new(this, reinterpret_cast<t_method>(&GrSoundview::onDataTick));
+        scheduleData();
+    }
+
+    void scheduleData() {
+        if (!data_clock) return;
+        if (data_fps > 0.0f) clock_delay(data_clock, 1000.0 / static_cast<double>(data_fps));
+        else clock_unset(data_clock);
+    }
+
+    static void onDataTick(GrSoundview* self) {
+        self->scheduleData();
+        {
+            gramsci::StateLock lk(self->stateMutex());
+            if (!self->freeze) self->process();
+        }
+        self->emitLevels();
     }
 
     // -------------------------------------------------------------------- DSP
@@ -368,7 +386,7 @@ public:
         else if (sel == "hold") hold_ms = std::max(0.0f, num(0, 1500.0f));
         else if (sel == "leds") leds = static_cast<int>(std::clamp(num(0, 12.0f), 4.0f, 64.0f));
         else if (sel == "guifps" || sel == "fps") { if (num(0) > 0) setGuiFps(num(0)); }
-        else if (sel == "datafps") data_fps = std::max(0.0f, num(0));
+        else if (sel == "datafps") { data_fps = std::clamp(num(0), 0.0f, 1000.0f); scheduleData(); }
         else if (sel == "fontsize") fontsize = std::max(0.0f, num(0));
         else if (sel == "dark") { setTheme(num(0, 1.0f) != 0.0f); clearThemeName(); }
         else if (sel == "bgcolor" || sel == "bg") c_bg = Color::fromParam(argc, argv, c_bg);
@@ -465,7 +483,6 @@ private:
         std::vector<t_atom> a(static_cast<size_t>(channels));
         for (int c = 0; c < channels; ++c) SETFLOAT(&a[static_cast<size_t>(c)], std::max(-200.0f, level[static_cast<size_t>(c)]));
         outletList(0, channels, a.data());
-        last_out_t = clock_getlogicaltime();
     }
 
     static void onTick(GrSoundview* self) {
@@ -474,7 +491,6 @@ private:
             self->process();
             self->repaint(gramsci::LAYER_MAIN);
         }
-        if (self->data_fps > 0.0f && clock_gettimesince(self->last_out_t) >= 1000.0 / static_cast<double>(self->data_fps)) self->emitLevels();
         clock_delay(self->tick_clock, 1000.0 / static_cast<double>(self->guiFps()));
     }
 };

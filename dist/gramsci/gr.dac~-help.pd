@@ -155,7 +155,6 @@
 #X text 352 566 enables or disables one hardware channel, f 37;
 #X obj 30 608 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 616 reset, f 17;
-#X text 162 616 , f 25;
 #X text 352 616 enables all channels and resets their gain to 0 dB, f 37;
 #X obj 30 658 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 666 mute, f 17;
@@ -184,7 +183,6 @@
 #X text 352 924 shows/hides meters and faders \; no argument opens them, f 37;
 #X obj 30 966 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 974 collapse, f 17;
-#X text 162 974 , f 25;
 #X text 352 974 hides meters and faders, f 37;
 #X obj 30 998 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1006 expanded, f 17;

@@ -217,7 +217,6 @@
 #X text 320 444 breath pressure \; 0 is silent (the default). Around 1 it jumps to the octave, f 42;
 #X obj 30 504 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 512 stop, f 15;
-#X text 150 512 , f 22;
 #X text 320 512 stops blowing, f 42;
 #X obj 30 536 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 544 instrument, f 15;
@@ -298,7 +297,6 @@
 #X text 340 980 meaning, f 39;
 #X obj 30 1022 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
 #X text 30 1030 details, f 18;
-#X text 170 1030 , f 22;
 #X text 340 1030 amp = gain \; panic = clear, f 39;
 #X obj 30 1054 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 28 1082 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label related objects @labelsize 12 @padding 8;

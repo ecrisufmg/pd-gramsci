@@ -230,6 +230,7 @@ public:
     };
     std::mutex async_mtx_;
     std::deque<AsyncResult> async_done_;
+    int async_pending_ = 0;             // jobs whose result has not been taken yet (Pd's thread)
     std::vector<std::thread> async_workers_;
     std::atomic<bool> async_alive_{true};
 
@@ -372,6 +373,14 @@ public:
             std::lock_guard<std::mutex> lk(async_mtx_);
             items.swap(async_done_);
         }
+        async_pending_ -= static_cast<int>(items.size());
+        if (async_pending_ > 0) {
+            clock_delay(async_clock, kAsyncPollMs);
+        } else {                                       // all of them have finished
+            for (auto& th : async_workers_)
+                if (th.joinable()) th.join();
+            async_workers_.clear();
+        }
         if (items.empty()) return;
         for (auto& r : items) {
             if (!r.ok || !r.clip) {
@@ -401,8 +410,17 @@ public:
         repaint(gramsci::LAYER_ALL);
     }
 
+    // The threads never call Pd: this clock looks for their results. (They used to take sys_lock() to set it,
+    // and deadlocked with the destructor, which waits for them with that lock held.)
+    static constexpr double kAsyncPollMs = 10.0;
+    void expectAsyncResult() {
+        ++async_pending_;
+        if (async_clock) clock_delay(async_clock, kAsyncPollMs);
+    }
+
     void queueAsyncLoad(const std::string& fileArg, const std::string& resolved, float target_sr) {
         const bool lp = default_loop;
+        expectAsyncResult();
         async_workers_.emplace_back([this, fileArg, resolved, target_sr, lp]() {
             AsyncResult res;
             res.is_load = true;
@@ -431,9 +449,6 @@ public:
                     std::lock_guard<std::mutex> lk(async_mtx_);
                     async_done_.push_back(std::move(res));
                 }
-                sys_lock();
-                if (async_clock) clock_delay(async_clock, 0);
-                sys_unlock();
             }
         });
     }
@@ -442,6 +457,7 @@ public:
         if (idx < 0 || idx >= static_cast<int>(clips.size()) || !(target_sr > 0.0f)) return;
         auto src = clips[static_cast<size_t>(idx)];
         if (!src || std::fabs(src->sample_rate - target_sr) < 0.5f) return;
+        expectAsyncResult();
         async_workers_.emplace_back([this, idx, src, target_sr]() {
             AsyncResult res;
             res.is_load = false;
@@ -459,9 +475,6 @@ public:
                     std::lock_guard<std::mutex> lk(async_mtx_);
                     async_done_.push_back(std::move(res));
                 }
-                sys_lock();
-                if (async_clock) clock_delay(async_clock, 0);
-                sys_unlock();
             }
         });
     }

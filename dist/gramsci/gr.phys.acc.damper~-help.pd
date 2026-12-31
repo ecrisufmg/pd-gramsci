@@ -88,7 +88,6 @@
 #X text 320 558 nonlinear felt contact coloration during transition (default 0.2), f 42;
 #X obj 30 600 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 608 clear, f 15;
-#X text 150 608 , f 22;
 #X text 320 608 resets damper filter and ramp state, f 42;
 #X obj 30 632 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 652 48 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label arguments and attributes @labelsize 12 @padding 8;

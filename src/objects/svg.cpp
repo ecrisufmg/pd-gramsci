@@ -559,7 +559,7 @@ public:
             const int dh = std::max(1, static_cast<int>(std::lround(H * ds)));
             if (!img_valid || img_w != dw || img_h != dh || img_scale != scale) buildImage(dw, dh);
             if (!image.empty()) {
-                g.blitRGBA(image.data(), img_w, img_h, 0.0f, 0.0f);
+                g.blitRGBA(image.data(), img_w, img_h, 0.0f, 0.0f, true);
                 return;
             }
         }

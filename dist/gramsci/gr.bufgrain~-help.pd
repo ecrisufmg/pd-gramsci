@@ -347,11 +347,9 @@
 #X text 338 644 the same by name: st is in semitones \, amp is linear \, chan is the buffer channel (-1 = mix) \, at is a delay in ms \, envrev 0|1 plays the envelope backwards, f 39;
 #X obj 30 740 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 748 stop, f 15;
-#X text 148 748 , f 25;
 #X text 338 748 releases every sounding grain (2 ms fade), f 39;
 #X obj 30 790 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 798 clear, f 15;
-#X text 148 798 , f 25;
 #X text 338 798 cuts them at once, f 39;
 #X obj 30 822 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 830 reset, f 15;
@@ -359,7 +357,6 @@
 #X text 338 830 goes back to the start of the scan and restarts the clock of auto, f 39;
 #X obj 30 872 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 880 resetscan, f 15;
-#X text 148 880 , f 25;
 #X text 338 880 the scan offset only, f 39;
 #X obj 30 904 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 28 926 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label messages: the parameters of a grain @labelsize 12 @padding 8;
@@ -416,11 +413,9 @@
 #X text 338 1580 the same as j<par> x, f 39;
 #X obj 30 1604 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1612 rate / st, f 15;
-#X text 148 1612 , f 25;
 #X text 338 1612 random on a log scale: [rrate lo hi] = [rate sqrt(lo*hi)] + [jrate 6*log2(hi/lo)]. A rate range cannot include 0: mix directions with rev, f 39;
 #X obj 30 1690 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1698 <par> a b, f 15;
-#X text 148 1698 , f 25;
 #X text 338 1698 deprecated: use r<par> a b, f 39;
 #X obj 30 1722 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 28 1744 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label messages: envelope \, direction and channel @labelsize 12 @padding 8;
@@ -483,15 +478,12 @@
 #X text 962 404 what it does, f 39;
 #X obj 654 428 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
 #X text 654 436 buffer (set) <name>, f 15;
-#X text 772 436 , f 25;
 #X text 962 436 array or [gr.buf~] to read (gr.buf~ in the same patch \, or @global 1), f 39;
 #X obj 654 478 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 486 refresh, f 15;
-#X text 772 486 , f 25;
 #X text 962 486 reads the buffer again, f 39;
 #X obj 654 510 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 518 info, f 15;
-#X text 772 518 , f 25;
 #X text 962 518 sends buffer \, voices \, dropped and channels to outlet 1, f 39;
 #X obj 654 560 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 568 unit, f 15;
@@ -548,7 +540,6 @@
 #X text 962 1158 look, f 39;
 #X obj 654 1182 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 1190 properties, f 15;
-#X text 772 1190 , f 25;
 #X text 962 1190 opens the properties panel, f 39;
 #X obj 654 1214 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 1222 keep, f 15;

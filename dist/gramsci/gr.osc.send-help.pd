@@ -303,7 +303,6 @@
 #X text 298 366 what it does, f 45;
 #X obj 30 390 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
 #X text 30 398 bang \, send, f 15;
-#X text 148 398 , f 19;
 #X text 298 398 sends the address and the arguments shown, f 45;
 #X obj 30 422 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 430 send, f 15;
@@ -332,15 +331,12 @@
 #X text 298 670 switches the object on (no argument = 1), f 45;
 #X obj 30 694 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 702 off, f 15;
-#X text 148 702 , f 19;
 #X text 298 702 switches it off, f 45;
 #X obj 30 726 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 734 toggle, f 15;
-#X text 148 734 , f 19;
 #X text 298 734 flips on and off, f 45;
 #X obj 30 758 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 766 edit, f 15;
-#X text 148 766 , f 19;
 #X text 298 766 starts typing the port \, as a click on the box does, f 45;
 #X obj 30 808 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 816 port, f 15;
@@ -356,7 +352,6 @@
 #X text 298 880 adds a destination (also host:port), f 45;
 #X obj 30 904 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 912 cleartargets, f 15;
-#X text 148 912 , f 19;
 #X text 298 912 removes the added destinations, f 45;
 #X obj 30 936 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 944 bcast \, broadcast, f 15;
@@ -385,11 +380,9 @@
 #X text 298 1184 minimum interval between two sends \; 0 = no limit, f 45;
 #X obj 30 1226 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1234 state, f 15;
-#X text 148 1234 , f 19;
 #X text 298 1234 reports state \, args and on, f 45;
 #X obj 30 1258 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1266 clear, f 15;
-#X text 148 1266 , f 19;
 #X text 298 1266 forgets the last error and the last send, f 45;
 #X obj 30 1290 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1298 dark, f 15;

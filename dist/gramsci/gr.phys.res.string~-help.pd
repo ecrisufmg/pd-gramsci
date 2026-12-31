@@ -559,7 +559,6 @@
 #X text 340 1136 meaning, f 39;
 #X obj 30 1178 cnv 1 596 1 empty empty empty 20 12 0 14 #282d39 #000000 0;
 #X text 30 1186 details, f 18;
-#X text 170 1186 , f 22;
 #X text 340 1186 panic = clear, f 39;
 #X obj 30 1210 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 28 1238 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label related objects @labelsize 12 @padding 8;

@@ -76,7 +76,6 @@
 #X text 320 454 barrier clearance offset (default 0.0), f 42;
 #X obj 30 478 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 486 clear, f 15;
-#X text 150 486 , f 22;
 #X text 320 486 resets previous penetration state, f 42;
 #X obj 30 510 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 652 48 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label arguments and attributes @labelsize 12 @padding 8;

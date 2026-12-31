@@ -241,6 +241,11 @@ void open(void* key, const char* title, const char* spec, Callback cb) {
     });
 }
 
+bool isOpen(void* key) {
+    std::lock_guard<std::recursive_mutex> lk(g_mtx);
+    return g_live.count(key) != 0;
+}
+
 void close(void* key) {
     {
         std::lock_guard<std::recursive_mutex> lk(g_mtx);

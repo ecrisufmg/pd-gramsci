@@ -1492,7 +1492,6 @@
 #X text 352 1496 sets the source label, f 37;
 #X obj 30 1520 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1528 reset, f 17;
-#X text 162 1528 , f 25;
 #X text 352 1528 restores initial sources and \, unless scene-managed \, speakers, f 37;
 #X obj 30 1570 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1578 set, f 17;
@@ -1643,7 +1642,6 @@
 #X text 984 1624 joins/leaves a shared scene, f 37;
 #X obj 654 1648 cnv 1 602 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 654 1656 dump, f 20;
-#X text 806 1656 , f 23;
 #X text 984 1656 reports speakers3d \, imaginary \, sources and camera at outlet 2, f 37;
 #X obj 654 1698 cnv 1 602 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X obj 652 1720 gr.panel @width 600 @height 22 @theme light @fill surface @left solid 4 brand @label messages: view and display @labelsize 12 @padding 8;

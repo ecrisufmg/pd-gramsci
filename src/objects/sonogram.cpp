@@ -461,9 +461,9 @@ public:
 
         std::lock_guard<std::mutex> flk(frame_mu_);
         bool blitted = false;
-        if (!isPlugDataBackend() && !frame_.bgra_with_decor && frame_.w == c.obj_w && frame_.h == c.obj_h &&
+        if (!isPlugDataBackend() && !frame_.bgra_with_decor && frame_.w == pictureWidth() && frame_.h == pictureHeight() &&
             !frame_.pixels.empty()) {
-            blitted = g.blitRGBA(frame_.pixels.data(), frame_.w, frame_.h, 0.0f, 0.0f);
+            blitted = g.blitRGBA(frame_.pixels.data(), frame_.w, frame_.h, 0.0f, 0.0f, true);
         }
         if (!blitted) {
             const float W = static_cast<float>(c.obj_w), Hh = static_cast<float>(c.obj_h);
@@ -638,8 +638,8 @@ private:
             info.active = canvas() && glist_isvisible(canvas()) && gobj_shouldvis(&hdr.pd.te_g, canvas());
             info.want_pixels = true;
             info.want_bgra_decor = false;
-            info.tex_w = width();
-            info.tex_h = height();
+            info.tex_w = pictureWidth();        // follows the zoom of the window
+            info.tex_h = pictureHeight();
             return info;
         }
         if (pic.active()) {

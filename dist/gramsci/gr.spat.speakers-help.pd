@@ -410,7 +410,6 @@
 #X text 340 1274 shares speakers \, sources and view with the scene, f 39;
 #X obj 30 1316 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1324 reset \, bang \, dump, f 14;
-#X text 140 1324 , f 26;
 #X text 340 1324 back to the creation state \; send the setup again \; report the state at outlet 2, f 39;
 #X obj 30 1384 cnv 1 596 1 empty empty empty 20 12 0 14 #c9cfda #000000 0;
 #X text 30 1392 set, f 14;
