@@ -2494,6 +2494,7 @@ public:
         for (auto* p : proxies_) pd_free(&p->pd);
         for (auto& e : extras_) { pd_unbind(&e.first->pd, e.second); pd_free(&e.first->pd); }
         if (native_props_clock_) clock_free(native_props_clock_);
+        if (recreate_clock_) clock_free(recreate_clock_);
         if (render_clock_) clock_free(render_clock_);
         if (refine_clock_) clock_free(refine_clock_);
         releaseStateSymbol(this);
@@ -3929,22 +3930,44 @@ public:
         return true;
     }
 
-    // text_setto restores the connections from the canvas e_connectbuf, which the canvas only fills when
-    // an object is selected. `arguments` may come with the object unselected, so fill it here with the
-    // connections that touch this object before recreating it.
-    static void prepareReconnect(t_canvas* cnv, t_gobj* y) {
-        if (!cnv || !cnv->gl_editor) return;
-        t_binbuf* b = cnv->gl_editor->e_connectbuf;
-        if (!b) return;
-        binbuf_clear(b);
-        Connections connections(cnv);
-        while (const t_linetraverser* t = connections.next()) {
-            const int s1 = (&t->tr_ob->ob_g == y) ? 1 : 0;
-            const int s2 = (&t->tr_ob2->ob_g == y) ? 1 : 0;
-            if (s1 != s2)
-                binbuf_addv(b, "ssiiii;", gensym("#X"), gensym("connect"),
-                            glist_getindex(cnv, &t->tr_ob->ob_g), t->tr_outno,
-                            glist_getindex(cnv, &t->tr_ob2->ob_g), t->tr_inno);
+    // Gives the box a new text, which recreates the object (`o` is freed), and connects it again.
+    // text_setto() would restore the connections written in e_connectbuf, by the numbers of the boxes: but they
+    // change, as the new box goes to the end of the list. So the connections are kept here, by the other box.
+    static void recreate(t_glist* gl, t_text* o, const std::string& text) {
+        struct Link { t_gobj* from; int outlet; t_gobj* to; int inlet; };      // nullptr: the recreated box
+        std::vector<Link> links;
+        {
+            t_gobj* me = &o->te_g;
+            Connections connections(gl);
+            while (const t_linetraverser* t = connections.next()) {
+                t_gobj *from = &t->tr_ob->ob_g, *to = &t->tr_ob2->ob_g;
+                if (from == me || to == me)
+                    links.push_back({from == me ? nullptr : from, t->tr_outno, to == me ? nullptr : to, t->tr_inno});
+            }
+        }
+        std::set<t_gobj*> others;
+        for (t_gobj* g = gl->gl_list; g; g = g->g_next)
+            if (g != &o->te_g) others.insert(g);
+
+        // text_setto() needs the editor, which a canvas without a window does not have
+        t_canvas* window = glist_getcanvas(gl);
+        const bool borrowed = !window->gl_editor;
+        if (borrowed) canvas_create_editor(window);
+        if (window->gl_editor && window->gl_editor->e_connectbuf) binbuf_clear(window->gl_editor->e_connectbuf);
+        text_setto(o, gl, text.c_str(), static_cast<int>(text.size()));
+        if (borrowed) canvas_destroy_editor(window);
+
+        t_gobj* made = nullptr;
+        for (t_gobj* g = gl->gl_list; g; g = g->g_next)
+            if (!others.count(g)) made = g;
+        if (!made) return;
+        for (const Link& l : links) {
+            t_atom at[4];
+            SETFLOAT(&at[0], static_cast<t_float>(glist_getindex(gl, l.from ? l.from : made)));
+            SETFLOAT(&at[1], static_cast<t_float>(l.outlet));
+            SETFLOAT(&at[2], static_cast<t_float>(glist_getindex(gl, l.to ? l.to : made)));
+            SETFLOAT(&at[3], static_cast<t_float>(l.inlet));
+            pd_typedmess(&gl->gl_pd, gensym("connect"), 4, at);
         }
     }
 
@@ -5214,13 +5237,20 @@ public:
         char* text = nullptr;
         int n = 0;
         binbuf_gettext(b, &text, &n);
-        std::string full(text ? text : "", static_cast<size_t>(std::max(0, n)));
+        o->recreate_as_.assign(text ? text : "", static_cast<size_t>(std::max(0, n)));
         if (text) freebytes(text, static_cast<size_t>(n));
         binbuf_free(b);
+        // Not now: the message may be on its way through a connection of this object, and recreating the
+        // object frees that connection while Pd still walks along it.
+        if (!o->recreate_clock_) o->recreate_clock_ = clock_new(o, reinterpret_cast<t_method>(&Object::onRecreateTick));
+        clock_delay(o->recreate_clock_, 0);
+    }
+
+    static void onRecreateTick(Object* o) {
         t_canvas* cnv = o->hdr.canvas;
+        const std::string full = o->recreate_as_;       // `o` is freed below
         if (!cnv || full.empty()) return;
-        Object::prepareReconnect(cnv, reinterpret_cast<t_gobj*>(o));
-        text_setto(reinterpret_cast<t_text*>(o), cnv, full.c_str(), static_cast<int>(full.size()));
+        recreate(cnv, reinterpret_cast<t_text*>(o), full);
     }
 
     // --- Standard Pd Message Dispatchers ---
@@ -5790,6 +5820,8 @@ private:
     std::mutex native_props_mutex_;
     std::vector<NativeChange> native_props_;      // changes made in the native panel, for Pd's thread
     t_clock* native_props_clock_ = nullptr;
+    std::string recreate_as_;                     // the `arguments` message: the new text of the box
+    t_clock* recreate_clock_ = nullptr;
     std::mutex frame_file_mutex_;   // PNG/PPM slot files: render worker and external frame writers
     std::atomic<uint32_t> dirty_layers_{LAYER_ALL};
     t_clock* render_clock_ = nullptr;

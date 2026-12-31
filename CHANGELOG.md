@@ -20,8 +20,10 @@ Versions follow [Semantic Versioning](https://semver.org).
 - `gr.agent`: escaped spaces and backslashes are kept in the patches it writes; closing it during a question to Pd
   no longer waits up to 20 seconds.
 - `gr.agent` (security): a backslash inside a name (`sh\ell`, `s p\d`) could hide an object that needs confirmation.
-- plugdata: possible memory corruption when an object was created again with its connections, and changes in the macOS
-  properties panel applied outside Pd's thread.
+- The `arguments` message, which recreates an object with new arguments, could crash Pd and connected the cables to the
+  wrong objects.
+- plugdata: possible memory corruption in that same message, and changes in the macOS properties panel applied outside
+  Pd's thread.
 - Global themes and settings no longer change environment variables while other threads may read them.
 - `gr.webview`: a file was left in `/dev/shm` (Linux) or `/tmp` (macOS) when Pd quit before the first picture of the
   page.
