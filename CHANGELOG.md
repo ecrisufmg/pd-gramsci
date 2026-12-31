@@ -34,6 +34,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- Building without WebKitGTK (Linux) or the WebView2 SDK (Windows) gives the same warning: `gr.webview` and the native
+  window of `gr.agent` are left out. Windows said nothing before.
 - `gr.mtx.ctl`: in a box that is not in the proportion of the grid, the cells now fill it instead of staying square.
 - Externals built with the sources of 0.1.0 do not share the global theme with those of 0.1.1: build them again.
 
